@@ -9,6 +9,7 @@ namespace MonoTaiko;
 ///   MT_ENSO="曲のファイル名の一部|3"     演奏画面から始める (|3|4 で 2 人。ファイルの場所そのものでもいい)。MT_DEVCARD=番号 で、左の人のカード。MT_ENSOSKIP=秒 で、曲の途中から
 ///   MT_DAN="初段"                         段位道場の演奏から始める。songs の中の、その名前のフォルダの dan.json (MT_DANDIR=フォルダ で、ほかの場所から)
 ///   MT_NAMES="どんちゃん,ゲスト"          MT_ENSO のときの、左と右の名前 (頭に * = ゲスト)
+///   MT_SONGNO=3                          MT_ENSO のときの、何曲目か (3 曲のうち)
 ///   MT_BG="0,2,1,0,0"                    背景の番号 (上, 下, 踊り子, 下のクリア, 下の帯, モブ, 連打で飛ぶもの)。-1 はくじ
 ///   MT_SCORE=点 / MT_GAUGE=点             点数・魂ゲージの、始まりの値
 ///   MT_BEST=点                            自己ベストを、この点数だったことにする (記録はしない)
@@ -70,7 +71,7 @@ public static class EnsoDev
         int? C(int i) => p.Length > i && int.TryParse(p[i], out int c) ? c : null;
         var names = (Environment.GetEnvironmentVariable("MT_NAMES") ?? "").Split(',');
         for (int i = 0; i < 2 && i < names.Length; i++) if (names[i].Length > 0 && C(i + 1) != null) PlayerSession.Sides[i] = new SideInfo(names[i][0] != '*', names[i].TrimStart('*'), 0, 0, i == 0 ? DevCard : 0);
-        return new EnsoScene(ctx, f, SongLibrary.LoadSong(f).Wave, new[] { C(1), C(2) }, new TitleScreen(ctx), () => { });
+        return new EnsoScene(ctx, f, SongLibrary.LoadSong(f).Wave, new[] { C(1), C(2) }, new TitleScreen(ctx), () => { }, int.TryParse(Environment.GetEnvironmentVariable("MT_SONGNO"), out int nth) ? nth : 1);
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);

@@ -173,8 +173,8 @@ public sealed partial class EnsoScene : IScene
     private static int CardNo(int side) => PlayerSession.Sides[side] is { Card: true } i ? i.CardNo : 0;
     private void SaveBest(List<ResultInfo> infos)
     {
-        // どんメダルは、いつも 5 枚。称号は、.tja に書いてあって、はじめて取ったときだけ。演奏スキップと自動演奏では、もらえない (仮)
-        if (!DevPlayed && _skip is not { Used: true }) for (int i = 0; i < infos.Count; i++) if (!infos[i].Auto || DevAuto) infos[i] = infos[i] with { Reward = Rewards.Award(_sides[i], _tja, _courses[_sides[i]] ?? 0, infos[i].Crown, !_borrowed && _ai == null) };
+        // どんメダルは、プレイの最後の曲 (3 曲設定なら 3 曲目) でだけ、いつも 5 枚。最後の曲がない LAN 対戦では、もらえない (仮)。称号は、.tja に書いてあって、はじめて取ったときだけ。演奏スキップと自動演奏では、もらえない (仮)
+        if (!DevPlayed && _skip is not { Used: true }) for (int i = 0; i < infos.Count; i++) if (!infos[i].Auto || DevAuto) infos[i] = infos[i] with { Reward = Rewards.Award(_sides[i], _tja, _courses[_sides[i]] ?? 0, infos[i].Crown, !_borrowed && _ai == null, _songNo >= _songs) };
         if (!DevPlayed && infos[0].Ai is { } ai) ai.Total = AiRecords.Put(CardNo(_sides[0]), _tja, _courses[_sides[0]] ?? 0, ai);        // 演奏スキップなら、全部の区間が負け
         if (DevPlayed || _skip is { Used: true }) return;            // 演奏スキップで終わったら、記録しない
         for (int i = 0; i < _lanes.Count; i++) if (!infos[i].Auto || DevAuto) BestScores.Put(_borrowed ? 0 : CardNo(_sides[i]), _tja, _courses[_sides[i]] ?? 0, infos[i].Score, infos[i].Crown + 1);

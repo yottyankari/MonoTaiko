@@ -20,7 +20,7 @@ public sealed record MedalGain(string Season, string Name, int From, int To, boo
 /// </summary>
 public sealed class Rewards
 {
-    public const int PerSong = 5;       // 1 曲でもらえる枚数。成績に関係なく、いつも同じ (ユーザーの指定)
+    public const int PerPlay = 5;       // 1 回のプレイ (3 曲など) でもらえる枚数。最後の曲のリザルトで足す。成績に関係なく、いつも同じ (ユーザーの指定)
     public Dictionary<string, int> Medals { get; set; } = new();
     public List<string> Songs { get; set; } = new();
     public List<string> Titles { get; set; } = new();
@@ -76,17 +76,18 @@ public sealed class Rewards
     // ---- 1 曲終わったとき ----
     /// <param name="crown">0 クリア / 1 フルコンボ / 2 ドンダフルコンボ / -1 なし。</param>
     /// <param name="titles">称号をもらえる遊びかたか (相手から借りた曲や、AI バトルでは、メダルだけ)。</param>
-    public static RewardInfo? Award(int side, string tja, int course, int crown, bool titles)
+    /// <param name="last">プレイの最後の曲か。どんメダルは、最後の曲でだけもらえる。</param>
+    public static RewardInfo? Award(int side, string tja, int course, int crown, bool titles, bool last)
     {
         int card = CardOf(side); if (Of(card) is not { } r) return null;
         var got = new List<(int, string)>();
         // 一度に何個ももらえるときは、ドンダフルコンボ → フルコンボ → クリアの順に見せる (ユーザーの指定)
         if (titles) for (int c = crown; c >= 0; c--) if (TitlesOf(tja, course)[c] is { Length: > 0 } t && !r.Titles.Contains(t)) { r.Titles.Add(t); got.Add((c, t)); }
         var (season, name) = DonMedal.Current; MedalGain? medal = null;
-        int need = Goods(season).Where(s => !r.Has(s.File)).Sum(s => s.Price);       // 残りの商品を、全部もらうのに要る枚数
+        int need = !last ? 0 : Goods(season).Where(s => !r.Has(s.File)).Sum(s => s.Price);       // 残りの商品を、全部もらうのに要る枚数
         if (need > 0)
         {
-            int from = r.Medals.GetValueOrDefault(season), to = Math.Min(DonMedal.Max, from + PerSong); r.Medals[season] = to;
+            int from = r.Medals.GetValueOrDefault(season), to = Math.Min(DonMedal.Max, from + PerPlay); r.Medals[season] = to;
             medal = new MedalGain(season, name, from, to, from >= need, from < need && to >= need);
         }
         if (got.Count == 0 && medal == null) return null;
