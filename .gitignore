@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+.vscode/
+Saves/
+/songs/
+# 公開するスキンは default だけ
+/Content/*
+!/Content/default/
+!/Content/skinconfig.json

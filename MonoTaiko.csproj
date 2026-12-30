@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <TieredPGO>false</TieredPGO>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>MonoTaiko</RootNamespace>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Content/**/*.mgcb</DefaultItemExcludes>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <!-- 配布用 (Release): PC のユーザー名やフォルダの場所が、ファイルに残らないようにする -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=/MonoTaiko</PathMap>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <!-- mgcb (Content Pipeline) は使わない。素材は実行時に読む -->
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.*" />
+    <PackageReference Include="NAudio" Version="3.2.0" />
+    <PackageReference Include="NAudio.Vorbis" Version="3.0.0" />
+    <PackageReference Include="FontStashSharp.MonoGame" Version="1.5.6" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Content\**\*" Exclude="Content\**\*.ymmp;Content\**\*.mgcb;Content\**\*参考*\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="README.md;LICENSE.md;THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

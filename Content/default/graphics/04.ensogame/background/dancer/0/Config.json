@@ -1,0 +1,10 @@
+{
+  "BeatFrames": 40,
+  "Places": [
+    { "X": 960, "Gauge": 0 },
+    { "X": 576, "Gauge": 0 },
+    { "X": 1344, "Gauge": 0 },
+    { "X": 1728, "Clear": true },
+    { "X": 192, "Gauge": 40 }
+  ]
+}

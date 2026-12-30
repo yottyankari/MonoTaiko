@@ -1,0 +1,14 @@
+{
+    "Japanese":{
+    "0": ["パーフェクトな演奏!","すばらしい!","最高の演奏でした!"],
+    "1": ["クリアおめでとう!","いい演奏でした!","ナイスプレイ!"],
+    "2": ["あと少しでした","次はクリアできそう","おしかったです"],
+    "3": ["もう一度やってみよう","少しずつがんばろう","練習あるのみ!"]
+    },
+    "English":{
+    "0": ["Perfect play!","Wonderful!","Excellent!"],
+    "1": ["Cleared!","Well played!","Nice play!"],
+    "2": ["So close.","Nearly there.","Good effort."],
+    "3": ["Let's try again.","Step by step.","Keep practicing."]
+    }
+}
