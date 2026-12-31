@@ -13,6 +13,12 @@ public sealed class Settings
     /// <summary>全画面で出す (false = 窓)。</summary>
     public bool FullScreen { get; set; }
 
+    /// <summary>演奏中に、歌詞を出す (歌詞のある曲だけ)。</summary>
+    public bool ShowLyrics { get; set; } = true;
+
+    /// <summary>起動したときに、新しいバージョンがあるか、GitHub を見る。</summary>
+    public bool CheckUpdate { get; set; } = true;
+
     /// <summary>画面の左上に出す製造番号 (「S/N:」の後ろ) とバージョン (「G/V:」の後ろ)。</summary>
     public string SerialNumber { get; set; } = "000000-000000";
     public string GameVersion { get; set; } = "1.00";

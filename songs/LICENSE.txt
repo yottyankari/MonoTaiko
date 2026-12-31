@@ -1,0 +1,8 @@
+MonoTaiko のサンプル曲 (00-sample) と段位 (99-dan)
+
+曲・譜面・段位の設定は、MonoTaiko のために Anthropic の AI「Claude」で作ったものです。
+CC0 1.0 です。許可なしで、自由に使えます。
+https://creativecommons.org/publicdomain/zero/1.0/
+
+These sample songs, charts and dan courses were made for MonoTaiko with Anthropic's AI "Claude".
+They are released under CC0 1.0.

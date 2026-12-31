@@ -174,7 +174,7 @@ public sealed class EntryScene : IScene
             _kept[i] = true; _charaNo[i] = p.Chara; LoadChara(ctx, p.Chara);
             if (i == 0) { _joinedL = true; _cardPlayerL = p.Card; _joinTimeL = Env.Now - 10; } else { _joinedR = true; _cardPlayerR = p.Card; _joinTimeR = Env.Now - 10; }
             if (!p.Card) continue;
-            _cardNo[i] = p.CardNo; _acct[i] = new Account(p.Name, p.Board, p.Chara) { Plate = p.Plate, Title = p.Title }; _acctPlate[i] = new PlateArt(ctx.Gd, p.Plate, i); _counts[i] = ScoreBoardView.Counts(p.CardNo, p.Board); _acctText[i] = RenderPlateText(ctx, p.Name, 25, true, p.Title);
+            _cardNo[i] = p.CardNo; _acct[i] = new Account(p.Name, p.Board, p.Chara) { Plate = p.Plate, Title = p.Title }; _acctPlate[i] = new PlateArt(ctx, p.Plate, i, p.CardNo); _counts[i] = ScoreBoardView.Counts(p.CardNo, p.Board); _acctText[i] = RenderPlateText(ctx, p.Name, 25, true, p.Title, DanBadge.Has(p.CardNo));
         }
         _joinedAt = Env.Now - 10; _joinedAtSet = true;       // CreditBar は出さない
     }
@@ -482,15 +482,15 @@ public sealed class EntryScene : IScene
     }
 
     /// <summary>ネームプレートの名前 (MainFont、白い文字に黒い縁)。描画の外で呼ぶこと。</summary>
-    private RenderTarget2D RenderPlateText(GameContext ctx, string name, float dx = 0, bool hasTitle = false, string title = "")
+    private RenderTarget2D RenderPlateText(GameContext ctx, string name, float dx = 0, bool hasTitle = false, string title = "", bool dan = false)
     {
         var gd = ctx.Gd;
         var rt = new RenderTarget2D(gd, _plateBase.Width, _plateBase.Height);
         gd.SetRenderTarget(rt);
         gd.Clear(Color.Transparent);
         ctx.Sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
-        var c = PlateTextOffset + new Vector2(dx, hasTitle ? TitledTextDownPx : 0);   // 称号 (NewPlayerPlate や、数字のフォルダの板の、上の帯) があるときは、文字を小さくして、下げる
-        PlayerNames.DrawOnPlate(ctx, name, c, hasTitle ? PlateTextSize * TitledTextScale : PlateTextSize, PlateTextOutline);   // 白い文字に、黒い縁 (16 点)
+        var c = PlateTextOffset + new Vector2(dx, hasTitle ? TitledTextDownPx : 0); if (dan) c.X = DanBadge.NameCx;   // 称号 (NewPlayerPlate や、数字のフォルダの板の、上の帯) があるときは、文字を小さくして、下げる
+        PlayerNames.DrawOnPlate(ctx, name, c, hasTitle ? PlateTextSize * TitledTextScale : PlateTextSize, PlateTextOutline, dan ? DanBadge.NameWidth : NamePlate.NameWidth);   // 白い文字に、黒い縁 (16 点)
         PlateArt.DrawTitle(ctx, title);
         ctx.Sb.End();
         gd.SetRenderTarget(null);
@@ -869,8 +869,8 @@ public sealed class EntryScene : IScene
         _acctText[side]?.Dispose(); _acctText[side] = null;
         _acct[side] = ReadAccount(_cardNo[side]);
         _counts[side] = ScoreBoardView.Counts(_cardNo[side], _acct[side]?.ScoreBoard ?? NewScoreBoard);
-        if (_acct[side] != null && _ctxRef != null) _acctText[side] = RenderPlateText(_ctxRef, _acct[side]!.Name, 25, true, _acct[side]!.Title);
-        _acctPlate[side]?.Dispose(); _acctPlate[side] = _acct[side] is { } a && _ctxRef != null ? new PlateArt(_ctxRef.Gd, a.Plate, side) : null;
+        if (_acct[side] != null && _ctxRef != null) _acctText[side] = RenderPlateText(_ctxRef, _acct[side]!.Name, 25, true, _acct[side]!.Title, DanBadge.Has(_cardNo[side]));
+        _acctPlate[side]?.Dispose(); _acctPlate[side] = _acct[side] is { } a && _ctxRef != null ? new PlateArt(_ctxRef, a.Plate, side, _cardNo[side]) : null;
     }
 
     /// <summary>1 人だけ入っているとき、あいている側に、雲を出す。カードの演出や、名前を決める画面のあいだは、出さない。</summary>

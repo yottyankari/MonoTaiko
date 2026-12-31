@@ -11,7 +11,7 @@ public sealed class Judge
     private const double BigPairSec = 0.05;            // 大音符を叩いたあと、この間にもう片方の手が来ても、同じ大音符を叩いた分として、数えない
 
     public enum Result { Good, Ok, Bad }
-    private List<Note> _hits = new(); private int[] _state = Array.Empty<int>();       // -1 まだ、0 良、1 可、2 不可 (叩いた)、3 見逃し
+    private List<Note> _hits = new(); private int[] _state = Array.Empty<int>();       // -1 まだ、0 良、1 可、2 不可 (叩いた)、3 見逃し、4 数えない (特訓モードの、始めた所より前)
     private Dictionary<Note, int> _index = new();
     private int _first;                                // ここより前は、全部すんでいる
     private double _bigAt = -9; private bool _bigDon, _bigLeft;
@@ -32,9 +32,15 @@ public sealed class Judge
     public void SetHits(List<Note> hits)
     {
         var state = new int[hits.Count]; var index = new Dictionary<Note, int>();
-        for (int i = 0; i < hits.Count; i++) { state[i] = _index.TryGetValue(hits[i], out int old) ? _state[old] : -1; index[hits[i]] = i; }
+        for (int i = 0; i < hits.Count; i++) { state[i] = _index.TryGetValue(hits[i], out int old) ? _state[old] : hits[i].Time < _from ? 4 : -1; index[hits[i]] = i; }
         _hits = hits; _state = state; _index = index; _first = 0;
     }
+
+    private double _from = double.NegativeInfinity;
+    /// <summary>特訓モード: from から、数えなおす (それより前の音符は、出さない)。</summary>
+    public void Restart(double from) { ShowAll(); _from = from - 1e-6; for (int i = 0; i < _hits.Count; i++) if (_hits[i].Time < _from) _state[i] = 4; Array.Clear(Count); Combo = MaxCombo = DiffCount = 0; DiffSum = 0; }
+    /// <summary>特訓モードの一時停止: 叩いた音符も、もう一度、全部見えるようにする (数は、そのまま)。</summary>
+    public void ShowAll() { _from = double.NegativeInfinity; Array.Fill(_state, -1); _first = 0; _bigAt = -9; }
 
     /// <summary>from から to の前までの音符の、精度 (%)。良 1・可 0.5。wait = まだ判定の出ていない音符がある。</summary>
     public double Accuracy(double from, double to, out bool wait)
@@ -44,6 +50,7 @@ public sealed class Judge
         {
             if (_hits[i].Time < from - 1e-6) continue;
             if (_state[i] < 0) { wait = true; continue; }
+            if (_state[i] == 4) continue;
             n++; sum += _state[i] == 0 ? 1 : _state[i] == 1 ? 0.5 : 0;
         }
         return n == 0 ? 0 : sum / n * 100;

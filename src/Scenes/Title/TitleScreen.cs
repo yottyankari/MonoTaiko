@@ -32,6 +32,8 @@ public sealed class TitleScreen : IScene
     private bool _softLeave;
 
     public string? DevName => _dress != null ? "dress" : _clip?.Name;
+    /// <summary>動画を流しているだけ (きせかえや、つぎの画面へ行くところではない)。</summary>
+    public bool Idle => _dress == null && _leaveStart < 0;
     public double DevTime => _dress != null ? Env.Now : _clip == null ? 0 : Env.Now - _clipStart;
 
     // MT_KEYTITLE=1: 開発用。MT_KEYAT を、タイトルから数える

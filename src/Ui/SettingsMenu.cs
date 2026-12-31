@@ -12,7 +12,7 @@ public sealed class SettingsMenu : IOverlay
 {
     private sealed class Item
     {
-        public string Label = "";
+        public string Label = ""; public int Page;          // Page: 0 画面 / 1 音 / 2 遊ぶ人とキー
         public Func<string> Value = () => "";
         public Action? Toggle;                       // 切りかえの項目
         public Action<int>? Step;                    // 左右で、前後にえらぶ項目 (-1 / +1)
@@ -25,14 +25,14 @@ public sealed class SettingsMenu : IOverlay
 
     private static Item CharaItem(int side) => new()
     {
-        Label = $"{side + 1}P のキャラ",
-        Value = () => PlayerSession.Sides[side] is { } s ? CharaFolder.NameOf(s.Chara) : "(選曲画面でえらべます)",
+        Page = 2, Label = $"{side + 1}P のキャラ",
+        Value = () => PlayerSession.Sides[side] is { } s ? CharaFolder.NameOf(s.Chara) is { Length: > 0 } n ? n : "(なし)" : "(選曲画面でえらべます)",
         Step = d => { if (PlayerSession.Sides[side] is { } s) PlayerSession.Sides[side] = s with { Chara = CharaFolder.Next(s.Chara, d) }; },
     };
     // 音量。左右を押したままだと、続けて動く。効果音にかかわるものは、変えるたびに「ドン」を鳴らす
     private static Item VolumeItem(string label, Func<int> get, Action<int> set, bool don) => new()
     {
-        Label = label, Hold = true, Value = () => $"◀  {get()}%  ▶",
+        Page = 1, Label = label, Hold = true, Value = () => $"←  {get()}%  →",
         Step = d => { int v = Math.Clamp(get() + d * VolumeStep, 0, 100); if (v == get()) return; set(v); Mix.Apply(); if (don) Sfx.Play(_don ??= Sfx.Load(System.IO.Path.Combine(Env.Default, "sounds", "Taiko", "0", "dong.ogg"))); },
     };
     private const int RowPitch = 64;          // 行の間 (px)
@@ -40,7 +40,9 @@ public sealed class SettingsMenu : IOverlay
     private static float[]? _don; private double _holdAt; private KeyPage? _keys;
     private readonly int?[] _charaWas = new int?[2];      // 開いたときのキャラの番号
 
-    private readonly List<Item> _items = new()
+    private static readonly string[] Pages = { "画面", "音量", "キャラ・キー" }; private int _page;       // 項目が増えたら、Pages に足して、Item の Page で分ける
+    private List<Item> _items => _all.FindAll(x => x.Page == _page);
+    private readonly List<Item> _all = new()
     {
         CharaItem(0),
         CharaItem(1),
@@ -50,7 +52,9 @@ public sealed class SettingsMenu : IOverlay
             Value = () => Settings.Current.FullScreen ? "全画面" : "窓",
             Toggle = Display.Toggle,
         },
-        new Item { Label = "太鼓のキー", Value = () => "Enter で開く", Open = m => m._keys = new KeyPage() },
+        new Item { Label = "歌詞", Value = () => Settings.Current.ShowLyrics ? "出す" : "出さない", Toggle = () => Settings.Current.ShowLyrics = !Settings.Current.ShowLyrics },
+        new Item { Label = "新しいバージョンの確認", Value = () => Settings.Current.CheckUpdate ? "する" : "しない", Toggle = () => Settings.Current.CheckUpdate = !Settings.Current.CheckUpdate },
+        new Item { Page = 2, Label = "太鼓のキー", Value = () => "Enter で開く", Open = m => m._keys = new KeyPage() },
         VolumeItem("全体の音量", () => Settings.Current.VolumeMaster, v => Settings.Current.VolumeMaster = v, true),
         VolumeItem("曲の音量", () => Settings.Current.VolumeSong, v => Settings.Current.VolumeSong = v, false),
         VolumeItem("BGM の音量", () => Settings.Current.VolumeBgm, v => Settings.Current.VolumeBgm = v, false),
@@ -72,12 +76,12 @@ public sealed class SettingsMenu : IOverlay
             GetText = () => Settings.Current.GameVersion, SetText = s => Settings.Current.GameVersion = s,
         },
     };
-    private int _index;
+    private int _index = -1;          // -1: ページの名前の行 (左右でページを変える)
     private bool _onTitle; private string _skin = Skin.Current;        // えらんでいるスキン (閉じたときに変わる)
     /// <summary>スキンを変えたあとに呼ぶ (画面を作りなおす)。</summary>
     public Action? SkinChanged;
 
-    public SettingsMenu() => _items.Insert(2, new Item
+    public SettingsMenu() => _all.Insert(2, new Item
     {
         Label = "スキン",
         Value = () => _onTitle ? _skin : Skin.Current + " (タイトル画面で変えられます)",
@@ -90,7 +94,7 @@ public sealed class SettingsMenu : IOverlay
     public void Toggle()
     {
         IsOpen = !IsOpen;
-        _index = 0;
+        _index = -1; _page = 0;
         _edit = null; _keys = null; _skin = Skin.Current;
         for (int i = 0; i < 2; i++)
         {
@@ -113,9 +117,13 @@ public sealed class SettingsMenu : IOverlay
             if (change) { Skin.Change(ctx, want); SkinChanged?.Invoke(); }
             return;
         }
-        if (k.Pressed(Keys.Up)) _index = (_index + _items.Count - 1) % _items.Count;
-        if (k.Pressed(Keys.Down)) _index = (_index + 1) % _items.Count;
-        var item = _items[_index];
+        var items = _items; int n = items.Count;
+        if (k.Pressed(Keys.Up)) _index = _index < 0 ? n - 1 : _index - 1;
+        if (k.Pressed(Keys.Down)) _index = _index == n - 1 ? -1 : _index + 1;
+        int turn = k.Pressed(Keys.Tab) ? 1 : _index >= 0 ? 0 : k.Pressed(Keys.Left) ? -1 : k.Pressed(Keys.Right) || k.Pressed(Keys.Enter) ? 1 : 0;
+        if (turn != 0) { _page = (_page + turn + Pages.Length) % Pages.Length; _index = -1; return; }
+        if (_index < 0) return;
+        var item = items[_index];
         if (item.Open != null) { if (k.Pressed(Keys.Enter)) item.Open(this); return; }
         if (item.Hold)
         {
@@ -152,25 +160,35 @@ public sealed class SettingsMenu : IOverlay
     {
         var sb = ctx.Sb;
         Gfx.Begin(sb);
-        sb.Draw(Gfx.Pixel, new Rectangle(0, 0, Gfx.W, Gfx.H), Color.Black * 0.6f);
+        sb.Draw(Gfx.Pixel, new Rectangle(0, 0, Gfx.W, Gfx.H), Color.Black * 0.8f);
         sb.End();
 
         sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);   // FontStashSharp の文字は乗算済みアルファ
         if (_keys != null) { _keys.Draw(ctx, sb); sb.End(); return; }
-        ctx.Fonts.Get(FontRole.Sub, 64).DrawText(sb, "設定", new Vector2(360, 110), Color.White);
+        ctx.Fonts.Get(FontRole.Sub, 64).DrawText(sb, "設定", new Vector2(360, 90), Color.White);
         var font = ctx.Fonts.Get(FontRole.Sub, 44);
-        for (int i = 0; i < _items.Count; i++)
+        float px = 360;
+        for (int i = 0; i < Pages.Length; i++)
         {
-            var it = _items[i];
+            var m = font.MeasureString(Pages[i]); bool on = i == _page; var box = new Rectangle((int)px, 190, (int)m.X + 60, 66);
+            sb.Draw(Gfx.Pixel, box, on ? _index < 0 ? new Color(255, 214, 64) : Color.White : Color.White * 0.18f);
+            font.DrawText(sb, Pages[i], new Vector2(px + 30, box.Center.Y - m.Y / 2), on ? new Color(30, 30, 40) : Color.White); px += box.Width + 16;
+        }
+        var items = _items;
+        for (int i = 0; i < items.Count; i++)
+        {
+            var it = items[i];
             var col = i == _index ? new Color(255, 214, 64) : Color.White;
-            float y = 210 + i * RowPitch;
-            font.DrawText(sb, (i == _index ? "▶ " : "   ") + it.Label, new Vector2(360, y), col);
+            float y = 300 + i * RowPitch;
+            if (i == _index) sb.Draw(Gfx.Pixel, new Rectangle(360, (int)y + 4, 8, 44), col);
+            font.DrawText(sb, it.Label, new Vector2(388, y), col);
             string value = i == _index && _edit != null ? _edit + "_" : it.GetText != null ? it.GetText() : it.Value();
             font.DrawText(sb, value, new Vector2(1000, y), col);
         }
         string hint = _edit != null ? "文字を入力    Enter 決定    Esc やめる"
-            : "↑↓ 選ぶ    Enter / ← → 切りかえ・入力    F2 / Esc 閉じる";
-        ctx.Fonts.Get(FontRole.Sub, 32).DrawText(sb, hint, new Vector2(360, 226 + _items.Count * RowPitch), new Color(200, 200, 200));
+            : _index < 0 ? "← → ページを変える    ↓ 項目へ    F2 / Esc 閉じる"
+            : "↑↓ 選ぶ    Tab 次のページ    Enter / ← → 切りかえ・入力    F2 / Esc 閉じる";
+        ctx.Fonts.Get(FontRole.Sub, 32).DrawText(sb, hint, new Vector2(360, 330 + items.Count * RowPitch), new Color(200, 200, 200));
         sb.End();
     }
 }

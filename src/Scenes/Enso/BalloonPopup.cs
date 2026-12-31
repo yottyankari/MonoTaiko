@@ -32,6 +32,7 @@ public sealed class BalloonPopup
 
     public void Hit(Note n, LongNotes.State s, double now) { _hits = s.Hits; _need = Math.Max(1, n.Hits); _state = s.Popped ? State.Popped : State.Active; _at = now; }
     public void Fail(double now) { if (_state == State.Active) { _state = State.Failed; _at = now; } }
+    public void Cancel() => _state = State.None;
     private int Stage => Math.Min(Stages - 2, _hits * (Stages - 1) / _need);
 
     /// <param name="c">判定枠の中心。</param>

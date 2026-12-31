@@ -17,7 +17,8 @@ public sealed class DanView : IDisposable
     {
         _gd = gd;
         string root = Path.Combine(Env.Default, "graphics", "07.dan");        // 演奏中に読んで止まらないように、先に全部 (段位の板だけは、使う 1 枚)
-        if (Skin.DirExists(root)) foreach (var f in Skin.GetFiles(root, "*.png", SearchOption.AllDirectories)) { var n = Path.GetRelativePath(root, f)[..^4].Replace('\\', '/'); if (!n.StartsWith("info/plate/") && !n.StartsWith("change/") && !n.StartsWith("result/") && !n.StartsWith("select/")) T(n); }
+        if (Skin.DirExists(root)) foreach (var f in Skin.GetFiles(root, "*.png", SearchOption.AllDirectories)) { var n = Path.GetRelativePath(root, f)[..^4].Replace('\\', '/'); if (!n.StartsWith("info/plate/") && !n.StartsWith("background/") && !n.StartsWith("change/") && !n.StartsWith("result/") && !n.StartsWith("select/")) T(n); }
+        _back = AupLayers.Load(gd, Path.Combine(root, "background"));
         _open = Load("fusuma_open.ogg"); _close = Load("fusuma_close.ogg");
         static float[]? Load(string f) { var p = Path.Combine(Env.Default, "sounds", "dan", f); try { return Skin.Exists(p) ? Sfx.Load(p) : null; } catch (Exception e) { Console.WriteLine($"[dan] {f} を読めませんでした ({e.Message})"); return null; } }
     }
@@ -31,29 +32,15 @@ public sealed class DanView : IDisposable
     private readonly float[]? _open, _close;
     public void PlayOpen() => Sfx.Play(_open);
     public void PlayClose() => Sfx.Play(_close);
-    public void Dispose() { foreach (var t in _tex.Values) t?.Dispose(); _tex.Clear(); }
+    public void Dispose() { foreach (var a in _back) a.Dispose(); foreach (var t in _tex.Values) t?.Dispose(); _tex.Clear(); }
 
-    // ---- 上の背景 ----
-    private const float SpeedA = 45, SpeedB = 72.1f, SpeedC = 65.5f, SpeedD = 45, StartB = -279, StartC = -266, StartD = 768;       // 左へ流れる速さ (px / 秒) と、始まりの位置
-    private const double PetalFirst = 1.73, PetalCycle = 5.35; private const float PetalX = 675, PetalVx = -260, PetalVy = 142;    // 花びら: 1 回めと、くり返し (秒)、出てくる x、速さ
+    // ---- 上の背景 (07.dan/background/番号/Anime.aup2。流れる速さも、花びらも、その中) ----
+    private readonly AupAnimation[] _back;
     private double _from = double.NaN;
     public void DrawBack(SpriteBatch sb, double now)
     {
-        if (double.IsNaN(_from)) _from = now; double sec = now - _from;
-        if (T("background/background") is { } b) sb.Draw(b, Vector2.Zero, Color.White);
-        Flow("background/layer_a", 0, SpeedA); Flow("background/layer_b", StartB, SpeedB); Flow("background/layer_c", StartC, SpeedC); Flow("background/layer_d", StartD, SpeedD);
-        double p = sec - PetalFirst;
-        if (p >= 0 && T("background/petal") is { } petal)
-        {
-            float s = (float)(p % PetalCycle), y = -petal.Height + PetalVy * s, x = PetalX + PetalVx * s;
-            if (y < 276) for (int i = -1; i <= 1; i++) sb.Draw(petal, new Vector2(x + i * 960, y), Color.White);
-        }
-        void Flow(string name, float start, float speed)
-        {
-            if (T(name) is not { } t) return;
-            double x = (start - speed * sec) % t.Width; if (x > 0) x -= t.Width;
-            for (; x < Gfx.W; x += t.Width) sb.Draw(t, new Vector2((float)x, 0), Color.White);
-        }
+        if (double.IsNaN(_from)) _from = now;
+        AupLayers.Draw(_back, sb, Vector2.Zero, now - _from, 1);
     }
 
     // ---- 曲の間の襖。左右から閉まって、待って、開く ----

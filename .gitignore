@@ -3,7 +3,11 @@ obj/
 .vs/
 .vscode/
 Saves/
-/songs/
+# 曲は、サンプルだけ公開する
+/songs/*
+!/songs/00-sample/
+!/songs/99-dan/
+!/songs/LICENSE.txt
 # 公開するスキンは default だけ
 /Content/*
 !/Content/default/

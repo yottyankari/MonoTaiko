@@ -10,6 +10,7 @@
     <TieredPGO>false</TieredPGO>
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>MonoTaiko</RootNamespace>
+    <Version>1.1.0</Version>      <!-- 新しいバージョンのお知らせで、GitHub の Release のタグ (v1.1.0) と比べる -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Content/**/*.mgcb</DefaultItemExcludes>
   </PropertyGroup>
   <PropertyGroup>

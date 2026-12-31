@@ -33,6 +33,17 @@ public static class SongLibrary
         return root != null && Directory.EnumerateFiles(root, "dan.json", SearchOption.AllDirectories).Any();
     }
 
+    /// <summary>段位道場の課題曲。上の段位から、3 曲目 → 2 曲目 → 1 曲目の順で、同じ曲は 1 つ。「？？？」の曲 (isHidden) は、passed の段位 (合格したもの) だけ出す (ユーザーに聞いた)。</summary>
+    public static List<(string File, string Genre)> DanSongs(Predicate<DanCourse> passed)
+    {
+        var l = new List<(string, string)>(); var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var root = FindSongsDir(); if (root == null) return l;
+        var dans = new List<DanCourse>();
+        foreach (var f in Directory.GetFiles(root, "dan.json", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+            try { dans.Add(DanCourse.Load(f)); } catch (Exception e) { Console.WriteLine($"[dan] {f} を読めませんでした ({e.Message})"); }
+        foreach (var d in dans.OrderByDescending(x => x.Plate)) foreach (var s in Enumerable.Reverse(d.Songs)) { string p = Path.GetFullPath(s.Tja); if ((!s.Hidden || passed(d)) && File.Exists(p) && seen.Add(p)) l.Add((p, s.Genre)); }
+        return l;
+    }
+
     /// <summary>この曲が入っているフォルダ (ジャンル)。なければ null。</summary>
     public static BoxFolder? FolderOf(string file)
         => LoadFolders().Find(f => Path.GetFullPath(file).StartsWith(Path.GetFullPath(f.Dir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
@@ -77,7 +88,7 @@ public static class SongLibrary
         if (!_loading.IsCompleted) return;
         _loading = Task.Run(() =>
         {
-            try { foreach (var f in LoadFolders()) _lists[f.Dir] = LoadSongs(f.Dir); foreach (var f in LoadFolders()) if (f.Special) _special[f.Dir] = LoadSpecial(f.Dir); }
+            try { foreach (var f in LoadFolders()) _lists[f.Dir] = LoadSongs(f.Dir); foreach (var f in LoadFolders()) if (f.Special) _special[f.Dir] = LoadSpecial(f.Dir); foreach (var (f, _) in DanSongs(_ => true)) LoadSong(f); }
             catch (Exception e) { Console.WriteLine($"[songs] 読めませんでした ({e.Message})"); }
         });
     }

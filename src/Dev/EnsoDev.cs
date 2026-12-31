@@ -71,6 +71,7 @@ public static class EnsoDev
         int? C(int i) => p.Length > i && int.TryParse(p[i], out int c) ? c : null;
         var names = (Environment.GetEnvironmentVariable("MT_NAMES") ?? "").Split(',');
         for (int i = 0; i < 2 && i < names.Length; i++) if (names[i].Length > 0 && C(i + 1) != null) PlayerSession.Sides[i] = new SideInfo(names[i][0] != '*', names[i].TrimStart('*'), 0, 0, i == 0 ? DevCard : 0);
+        if (TrainingScene.On(new[] { C(1), C(2) }) is >= 0 and var ts) return new TrainingScene(ctx, f, SongLibrary.LoadSong(f).Wave, C(ts + 1)!.Value, ts, new TitleScreen(ctx), () => { });
         return new EnsoScene(ctx, f, SongLibrary.LoadSong(f).Wave, new[] { C(1), C(2) }, new TitleScreen(ctx), () => { }, int.TryParse(Environment.GetEnvironmentVariable("MT_SONGNO"), out int nth) ? nth : 1);
     }
 

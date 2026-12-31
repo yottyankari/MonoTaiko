@@ -24,19 +24,19 @@ public sealed class NamePlate : IDisposable
         string np = Path.Combine(Env.Default, "graphics", "99.global", "nameplate");
         _base = Gfx.LoadTexture(ctx.Gd, Path.Combine(np, "NamePlate_Base.png"));
         _circle = Gfx.LoadTexture(ctx.Gd, Path.Combine(np, side == 0 ? "1P_Left.png" : two ? "2P_Right.png" : "1P_Right.png"));
-        if (info.Card) _band = new PlateArt(ctx.Gd, info.Plate, side);
-        _name = RenderName(ctx, info.Name, info.Card, info.Title);
+        if (info.Card) _band = new PlateArt(ctx, info.Plate, side, info.CardNo);
+        _name = RenderName(ctx, info.Name, info.Card, info.Title, info.Card && DanBadge.Has(info.CardNo));
     }
 
-    private RenderTarget2D RenderName(GameContext ctx, string name, bool titled, string title)
+    private RenderTarget2D RenderName(GameContext ctx, string name, bool titled, string title, bool dan)
     {
         var gd = ctx.Gd;
         var rt = new RenderTarget2D(gd, _base.Width, _base.Height);
         gd.SetRenderTarget(rt);
         gd.Clear(Color.Transparent);
         ctx.Sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
-        var c = TextOffset + new Vector2(NameDx, titled ? TitledTextDownPx : 0);
-        PlayerNames.DrawOnPlate(ctx, name, c, titled ? TextSize * TitledTextScale : TextSize, TextOutline);
+        var c = TextOffset + new Vector2(NameDx, titled ? TitledTextDownPx : 0); if (dan) c.X = DanBadge.NameCx;
+        PlayerNames.DrawOnPlate(ctx, name, c, titled ? TextSize * TitledTextScale : TextSize, TextOutline, dan ? DanBadge.NameWidth : NameWidth);
         if (titled) PlateArt.DrawTitle(ctx, title);
         ctx.Sb.End();
         gd.SetRenderTarget(null);

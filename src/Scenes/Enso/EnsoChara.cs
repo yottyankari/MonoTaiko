@@ -76,6 +76,9 @@ public sealed class EnsoChara
     public void BalloonHit(bool popped, double now) { _balloonLoop.Hit(now, _balloon != Balloon.Loop); _balloon = popped ? Balloon.Success : Balloon.Loop; _balloonBeat = _beat; _outAt = -1; }
     public void BalloonFail() { if (_balloon == Balloon.Loop) { _balloon = Balloon.Failure; _balloonBeat = _beat; _outAt = -1; } }
 
+    /// <summary>特訓モード: ふだんの動きにもどす。</summary>
+    public void Calm() { _balloon = Balloon.None; _outAt = -1; _shot = null; _missing = _slump = _gogo = false; _missRow = 0; }
+
     /// <param name="t">譜面の秒。</param>
     public void Update(double t, double now, bool gogo)
     {

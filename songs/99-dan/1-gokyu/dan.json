@@ -1,0 +1,15 @@
+{
+  "title": "五級",
+  "danIndex": 0,
+  "danSongs": [
+    { "path": "../../00-sample/hajimari/hajimari.tja", "difficulty": 1, "genre": "バラエティ" },
+    { "path": "../../00-sample/pikopiko/pikopiko.tja", "difficulty": 1, "genre": "バラエティ" },
+    { "path": "../../00-sample/tamashii/tamashii.tja", "difficulty": 1, "genre": "バラエティ" }
+  ],
+  "conditionGauge": { "red": 90, "gold": 95 },
+  "conditions": [
+    { "type": "Great", "threshold": [ { "red": 180, "gold": 240 } ] },
+    { "type": "Miss", "threshold": [ { "red": 40, "gold": 15 } ] },
+    { "type": "Roll", "threshold": [ { "red": 30, "gold": 45 } ] }
+  ]
+}

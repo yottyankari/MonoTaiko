@@ -1,0 +1,15 @@
+{
+  "title": "初段",
+  "danIndex": 5,
+  "danSongs": [
+    { "path": "../../00-sample/hajimari/hajimari.tja", "difficulty": 3, "genre": "バラエティ" },
+    { "path": "../../00-sample/pikopiko/pikopiko.tja", "difficulty": 3, "genre": "バラエティ" },
+    { "path": "../../00-sample/tamashii/tamashii.tja", "difficulty": 2, "genre": "バラエティ" }
+  ],
+  "conditionGauge": { "red": 95, "gold": 98 },
+  "conditions": [
+    { "type": "Great", "threshold": [ { "red": 300, "gold": 400 } ] },
+    { "type": "Miss", "threshold": [ { "red": 40, "gold": 15 } ] },
+    { "type": "Roll", "threshold": [ { "red": 40, "gold": 52 } ] }
+  ]
+}

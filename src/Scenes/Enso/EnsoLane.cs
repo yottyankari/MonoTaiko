@@ -26,6 +26,32 @@ public sealed class EnsoLane
     public readonly SoulGauge Gauge; public readonly ScoreView Score; private readonly ComboScroll _scroll;
     public readonly LongNotes Long; private readonly RollPopup _roll; private readonly BalloonPopup _balloon; private readonly EnsoChara _chara; private readonly GoGoView _gogo; private readonly FeverView _fever; private readonly ScoreRankView _rank; private readonly BestView _best;
     private const int LongPoints = 100;                              // 連打・風船・くすだまの、1 打の点数
+    // ---- 特訓モード: 点数・魂ゲージ・終わりの演出がなく、好きな所から、やりなおせる ----
+    private readonly bool _training; private int _seen; private double _from = double.NegativeInfinity;       // _seen: 決まったことのある分岐の数
+    /// <summary>from から、数えなおす。それより前の音符は、出さない。</summary>
+    public void Restart(double from, double now)
+    {
+        Stop(); _from = from; int n = 0; while (n < _seen && Chart.Branches[n].Start <= from + 1e-6) n++;
+        Turn(n, now); Judge.Restart(from); Long.Restart(from);
+        while (_nextSound < _hits.Count && _hits[_nextSound].Time < from - 1e-6) _nextSound++; _nextHit = _nextSound;
+        while (_longSound < _autoLong.Count && _autoLong[_longSound] < from - 1e-6) _longSound++; _longHit = _longSound;
+    }
+    /// <summary>止めて、通った所の音符を、全部見えるようにする。</summary>
+    public void Freeze(double now) { Stop(); Turn(_seen, now); Judge.ShowAll(); Long.ShowAll(); }
+    private void Stop() { _seen = Math.Max(_seen, _nextBranch); _nextSound = _nextHit = _longSound = _longHit = 0; _balloon.Cancel(); _chara.Calm(); _rollT = double.NegativeInfinity; }
+    private void Turn(int next, double now)
+    {
+        _nextBranch = next; int b = next > 0 ? _picked[next - 1] : 0; if (b != _branch) { _branch = b; _view.Change(b, now); }
+        Select(); Judge.SetHits(_hits); Long.SetNotes(_notes);
+    }
+    /// <summary>この時刻に判定枠にある連打を、止める前に叩いた数 (連打の途中でなければ -1)。</summary>
+    public int RollAt(double t) { foreach (var n in _notes) if (!n.IsHit && n.Time <= t + 1e-3 && t < n.End - 1e-3) return Math.Max(0, Long.Of(n).Shown); return -1; }
+    private void DrawMeasureNo(GameContext ctx, float x, double time)
+    {
+        int i = Chart.Measures.BinarySearch(time - 0.002); if (i < 0) i = ~i; if (i >= Chart.Measures.Count) return;
+        TextDraw.OutlinedSpaced(ctx.Sb, ctx.Fonts.Get(FontRole.Main, 20), FontRole.Main, (i + 1).ToString(), new Vector2(MathF.Round(x) + 8, _top + 190), Color.White, Color.Black * 0.3f, 1.5f);
+    }
+
     public readonly Judge Judge; private readonly ComboView _combo; private int _mouth;       // _mouth: いまの口パクの絵 (0,1,2)
     private static readonly int DevCombo = int.TryParse(Environment.GetEnvironmentVariable("MT_COMBO"), out var v) ? v : 0;       // 開発用: このコンボ数から始める
 
@@ -92,7 +118,8 @@ public sealed class EnsoLane
             bool wait = false; double v = p.Roll ? Long.Rolls(p.From, p.JudgeAt) : Judge.Accuracy(p.From, p.JudgeAt, out wait);
             if (wait && _rival == null && t < p.JudgeAt + Judge.Bad) return;
             bool hold = Chart.Holds.Exists(h => h.Time <= p.Start && (h.Branch < 0 || h.Branch == Playing(h.Time)));
-            int pick = _rival != null ? _rival._picked[_nextBranch] : hold ? _branch : DevBranch != null ? int.Parse(DevBranch[_nextBranch % DevBranch.Length]) : p.Pick(v);
+            if (_training && _nextBranch < _seen && p.From < _from - 1e-6) hold = true;       // 特訓モード: 成績を見る所の途中から始めたら、前に決まった譜面のまま (仮)
+            int pick = _training && _nextBranch < _seen && p.From < _from - 1e-6 ? _picked[_nextBranch] : _rival != null ? _rival._picked[_nextBranch] : hold ? _branch : DevBranch != null ? int.Parse(DevBranch[_nextBranch % DevBranch.Length]) : p.Pick(v);
             if (Log) Console.WriteLine($"[branch] {_side + 1}P {t:0.00} {(p.Roll ? "連打" : "精度")} {v:0.00} (玄人 {p.Expert} 達人 {p.Master}) {_branch} → {pick}{(hold ? " 固定" : "")}");
             _picked[_nextBranch++] = pick;
             if (pick != _branch) { _branch = pick; _view.Change(pick, now); }
@@ -116,9 +143,9 @@ public sealed class EnsoLane
         Sound?.Invoke(null, EnsoSounds.Ending(kind)); return kind;
     }
 
-    public EnsoLane(EnsoAssets a, Chart chart, int course, int side, float top, CharaSet chara, NamePlate? plate, int best, PlayOptions options, DanRun? dan = null, AiView? ai = null, EnsoLane? rival = null)
+    public EnsoLane(EnsoAssets a, Chart chart, int course, int side, float top, CharaSet chara, NamePlate? plate, int best, PlayOptions options, DanRun? dan = null, AiView? ai = null, EnsoLane? rival = null, bool training = false)
     {
-        _dan = dan; _ai = ai; _rival = rival;
+        _training = training; _dan = dan; _ai = ai; _rival = rival;
         _options = options.Copy(); _speed = options.Speed; _doron = options.Doron; _voice = !options.NoVoice;
         _combo = new ComboView(course);
         _a = a; Best = best; _course = course; _plate = plate; Chart = chart; _side = side; _top = top;
@@ -129,7 +156,7 @@ public sealed class EnsoLane
         _picked = new int[chart.Branches.Count]; Select();
         int count = chart.Notes.FindAll(n => n.IsHit && n.Branch is < 0 or 2).Count;       // 仮: 魂ゲージと点数は、達人譜面の音符の数で決める
         Judge = new Judge(_hits, course) { Combo = DevCombo }; Gauge = new SoulGauge(course, chart.Level, count, side == 1, top > 276, dan);
-        _chara = new EnsoChara(chara, chart, top > 276, Gauge, dan == null ? null : () => !dan.SongOver ? null : dan.Final && dan.Verdict(Gauge.Fine) == 0);       // 段位道場: 次の曲があるあいだは、失敗にしない
+        _chara = new EnsoChara(chara, chart, top > 276, Gauge, training ? () => null : dan == null ? null : () => !dan.SongOver ? null : dan.Final && dan.Verdict(Gauge.Fine) == 0);       // 段位道場: 次の曲があるあいだは、失敗にしない
         Score = new ScoreView(count, side, top > 276); _best = new BestView(best, top > 276); _scroll = new ComboScroll(side, top > 276);
         if (dan is { Index: > 0 }) { Judge.Combo = dan.Combo; Judge.MaxCombo = dan.MaxCombo; Score.Resume(dan.Score); }
         Long = new LongNotes(_notes); _roll = new RollPopup(top > 276, ai); _balloon = new BalloonPopup(top > 276);
@@ -173,7 +200,7 @@ public sealed class EnsoLane
             return;
         }
         if (Judge.Hit(don, left, t) is not { } h) return;
-        bool big = h.Note.Type >= 3; Gauge.Add(h.Result); _chara.Hit(h.Result, Judge.Combo, Gauge);
+        bool big = h.Note.Type >= 3; if (!_training) Gauge.Add(h.Result); _chara.Hit(h.Result, Judge.Combo, Gauge);
         if (h.Result != Judge.Result.Bad) { _gogo.Good(now); _flying.Add(don, big, now); _combo.Bump(now); _scroll.Bump(Judge.Combo, now); if (_voice && EnsoSounds.Speaks(_course, Judge.Combo)) Sound?.Invoke(null, EnsoSounds.Combo(_side, Judge.Combo)); AddScore(h.Result == Judge.Result.Good ? Score.GoodPoints : Score.OkPoints, now); }        // 不可は、飛ばない
         _effect.Hit(big, (int)h.Result, now);
     }
@@ -227,10 +254,10 @@ public sealed class EnsoLane
         if (Log) Console.WriteLine($"[end] {_side + 1}P {t:0.00} {_ending} 良{Judge.Count[0]} 可{Judge.Count[1]} 不可{Judge.Count[2]}");
     }
 
-    private void AddScore(int points, double now) { Score.Add(points, now); if (_dan != null) return; _rank.Check(Score.Score, now); _best.Check(Score.Score, now); }
+    private void AddScore(int points, double now) { if (_training) return; Score.Add(points, now); if (_dan != null) return; _rank.Check(Score.Score, now); _best.Check(Score.Score, now); }
 
     /// <summary>叩かれないまま過ぎた音符 (見逃し) を、不可に数える。文字は出さない。キーを全部調べたあとに呼ぶ。</summary>
-    public void Miss(double t, double now) { while (Long.Fail(t) != null) { _balloon.Fail(now); _chara.BalloonFail(); } for (int i = Judge.Miss(t); i > 0; i--) { Gauge.Add(Judge.Result.Bad); _chara.Miss(Gauge); } Decide(t, now); RollVoice(t); CheckEnding(t, now); }
+    public void Miss(double t, double now) { while (Long.Fail(t) != null) { _balloon.Fail(now); _chara.BalloonFail(); } for (int i = Judge.Miss(t); i > 0; i--) { if (!_training) Gauge.Add(Judge.Result.Bad); _chara.Miss(Gauge); } Decide(t, now); RollVoice(t); if (!_training) CheckEnding(t, now); }
 
     public void UpdateChara(double t, double now) { bool gogo = Chart.IsGogo(t, Playing(t)); _gogo.Update(gogo, now); _fever.Update(Gauge.Full, now); _chara.Update(t, now, gogo); }
     /// <summary>ゴーゴーの、背景のすぐ前に出るもの: スプラッシュと、レーンからはみ出した炎。レーンを描く前に、全員の分を描く。</summary>
@@ -258,6 +285,7 @@ public sealed class EnsoLane
                 float x = Center + Dist(b.Time, t, b.Bpm, b.Scroll);
                 bool split = b.Part >= 0 && Math.Abs(b.Time - Chart.Branches[b.Part].Start) < 1e-6;
                 if (x is > 480 and < 1930) sb.Draw(split && _a.BranchBar is { } y ? y : _a.Bar, new Vector2(x - _a.Bar.Width / 2f, _top + BarY), split ? BranchBar : Color.White);
+                if (_training && x is > 480 and < 1930) DrawMeasureNo(ctx, x, b.Time);
             }
         if (show) foreach (var n in _order) DrawNote(sb, n, t, now);
         InLane?.Invoke();
@@ -265,6 +293,12 @@ public sealed class EnsoLane
         {
             if ((_ai!.MiniBack ?? _a.MiniBg[1]) is { } mb) sb.Draw(mb, new Vector2(0, _top), Color.White);
             Taiko.Draw(sb, _a.MiniTaiko, _top, now); _combo.Draw(ctx, _a, _top, Judge.Combo, now); return;
+        }
+        if (_training)
+        {
+            if (_a.MiniBg[_side] is { } tb) sb.Draw(tb, new Vector2(0, _top), Color.White);
+            DrawCourse(ctx); _plate?.Draw(sb, new Vector2(PlateX, _top + PlateY));
+            Taiko.Draw(sb, _a.MiniTaiko, _top, now); _combo.Draw(ctx, _a, _top, Judge.Combo, now); _view.DrawPopup(ctx, _a, now); return;
         }
         Score.DrawAdds(sb, _a, _top, now);
         if ((_dan?.View.MiniBg ?? _a.MiniBg[_side]) is { } bg) sb.Draw(bg, new Vector2(0, _top), Color.White);
@@ -308,7 +342,7 @@ public sealed class EnsoLane
 
     private void DrawNote(SpriteBatch sb, Note n, double t, double now)
     {
-        float x = JudgeX + Dist(n.Time, t, n.Bpm, n.Scroll), y = _top + JudgeY;
+        float x = JudgeX + Dist(n.Time, t, n.Bpm, n.Scroll), y = _top + JudgeY; if (_training && !n.IsHit && Long.Of(n).Hidden) return;
         if (n.IsHit) { if (Judge.Visible(n)) { Img(sb, n.Type - 1, x, y); Se(sb, n.Se, x); } return; }
         if (n.Type is 7 or 9)                       // 風船: 判定枠まで来たら、終わりまで、そこで止まる。割れなければ、そのあと流れていく
         {

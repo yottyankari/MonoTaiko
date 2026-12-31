@@ -85,7 +85,7 @@ public sealed partial class EnsoScene : IScene
         if (dan != null || _ai != null) { } else if (from != null) { _bg = from._bg; _bg?.Reset(); } else _bg = EnsoBackground.Take(ctx.Gd, _sides);
         string title = ""; _songNo = songNo; _songs = songs; try { var info = SongLibrary.LoadSong(tja); title = info.Title; _sub = info.Sub; } catch (Exception e) { Console.WriteLine($"[enso] 曲名を読めませんでした ({e.Message})"); }
         _titleText = title;
-        var folder = SongLibrary.FolderOf(tja); _header = new SongHeader(ctx, title, dan != null ? dan.Course.Songs[dan.Index].Genre : _lan != null ? _lan.Genre : folder is { Genre.Length: > 0 } ? folder.Genre : folder?.Title ?? "", songNo, songs);
+        var folder = SongLibrary.FolderOf(tja); _header = new SongHeader(ctx, title, dan != null ? dan.Course.Songs[dan.Index].Genre : _lan != null ? _lan.Genre : folder is { Genre.Length: > 0 } ? folder.Genre : folder?.Title ?? SongLibrary.DanSongs(_ => true).Find(x => x.File.Equals(System.IO.Path.GetFullPath(tja), System.StringComparison.OrdinalIgnoreCase)).Genre ?? "", songNo, songs);
         if (dan != null) _lanes[0].InLane = () => { dan.View.DrawTitle(_drawing!, dan, _header.Title, _sub, Clock()); dan.View.DrawDoors(_drawing!.Sb, dan, Clock()); };
         if (dan == null) foreach (var l in _lanes) if (Lyrics.For(tja, wave, l.Chart) is { Count: > 0 } words) { _lyric = new LyricView(words, _ai != null); _lyricLane = l; if (Log) Console.WriteLine($"[lyric] {words.Count} 行"); break; }       // 段位道場は、下に条件が出ているので、出さない (仮)
         _song = new SongPlayer(wave, vol);
@@ -371,7 +371,7 @@ public sealed partial class EnsoScene : IScene
         foreach (var l in _lanes) l.Draw(ctx, t, now); if (_ai != null) { _aiLane!.Draw(ctx, t, now); _aiView!.DrawFront(sb, _ai, t, now); _lanes[0].DrawRank(sb, now); }
         sb.End();
         _aiLane?.DrawFront(ctx, now); foreach (var l in _lanes) l.DrawFront(ctx, now);
-        if (_lyric != null) { Gfx.Begin(sb); _lyric.Draw(ctx, _songT, x => _lyricLane!.Playing(x + _offset)); sb.End(); }       // 飛んでいく音符より前
+        if (_lyric != null && Settings.Current.ShowLyrics) { Gfx.Begin(sb); _lyric.Draw(ctx, _songT, x => _lyricLane!.Playing(x + _offset)); sb.End(); }       // 飛んでいく音符より前
         _kusudama?.Draw(sb, now);
         Gfx.Begin(sb);
         if (_dan == null || DanView.ShowHeader(_dan, now)) { if (_ai != null) _header.Draw(sb, now, -19, 920); else _header.Draw(sb, now); }       // AIバトル演奏は右下 (動画から)             // 曲名は、飛んでいく音符より前

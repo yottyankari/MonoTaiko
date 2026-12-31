@@ -23,12 +23,12 @@ public sealed class OptionAssets : IDisposable
 /// </summary>
 public sealed class OptionPanel
 {
-    private enum Row { Speed, Doron, Abekobe, Random, Skip, Adjust, Voice, Tone, Auto, RollRate }
-    private static readonly string[] Labels = { "はやさ", "ドロン", "あべこべ", "ランダム", "演奏スキップ", "音符位置調整", "ボイス", "音色", "オートプレイ", "オート連打" };
-    private static readonly Row[] Normal = { Row.Speed, Row.Doron, Row.Abekobe, Row.Random, Row.Skip, Row.Adjust, Row.Voice, Row.Tone }, Special = { Row.Auto, Row.RollRate };
-    private bool Enabled(Row r) => (r != Row.RollRate || _o.Auto) && (r != Row.Skip || PlayerSession.Sides[0] == null || PlayerSession.Sides[1] == null);        // 演奏スキップは、1 人のときだけ (仮)。灰色で、カーソルも止まらない
+    private enum Row { Speed, Doron, Abekobe, Random, Skip, Adjust, Voice, Tone, Auto, RollRate, Training }
+    private static readonly string[] Labels = { "はやさ", "ドロン", "あべこべ", "ランダム", "演奏スキップ", "音符位置調整", "ボイス", "音色", "オートプレイ", "オート連打", "特訓モード" };
+    private static readonly Row[] Normal = { Row.Speed, Row.Doron, Row.Abekobe, Row.Random, Row.Skip, Row.Adjust, Row.Voice, Row.Tone }, Special = { Row.Auto, Row.RollRate, Row.Training };
+    private bool Enabled(Row r) => (r != Row.RollRate || _o.Auto) && (r is not (Row.Skip or Row.Training) || PlayerSession.Sides[0] == null || PlayerSession.Sides[1] == null) && (r != Row.Training || !PlayerSession.Ai && LanMatch.Current == null);        // 演奏スキップと特訓モードは、1 人のときだけ (仮)。灰色で、カーソルも止まらない
 
-    private static readonly string[] Notes = { "オートプレイ中は、", "スコアや王冠は記録されません" };       // 特殊演奏オプションの、行の下 (仮)
+    private static readonly string[] Notes = { "オートプレイ・特訓モードでは、", "スコアや王冠は記録されません" };       // 特殊演奏オプションの、行の下 (仮)
 
     // 板の左上からの場所
     private const float X = 1490, Y = 464, RowX = 32, RowY = 94, RowPitch = 61, ValueX = 210, ValueY = 7, ArrowLX = 216, ArrowRX = 356, ArrowY = 11, IconX = 32, IconY = 23;
@@ -96,6 +96,7 @@ public sealed class OptionPanel
             case Row.Adjust: _o.AdjustOn = !_o.AdjustOn; break;
             case Row.Voice: _o.NoVoice = !_o.NoVoice; break;
             case Row.Auto: _o.Auto = !_o.Auto; break;
+            case Row.Training: _o.Training = !_o.Training; break;
             case Row.RollRate: _o.RollNo = Turn(_o.RollNo, dir, PlayOptions.RollRates.Length); break;
             case Row.Tone: _o.Tone = Turn(_o.Tone, dir, TaikoTone.Count); Preview(now); return;       // 変えたら、その音色で、頭から
         }
@@ -113,6 +114,7 @@ public sealed class OptionPanel
         Row.Voice => (_o.NoVoice ? "なし" : "あり", _o.NoVoice),
         Row.Tone => (TaikoTone.Name(_o.Tone), _o.Tone != 0),
         Row.Auto => (_o.Auto ? "する" : "しない", _o.Auto),
+        Row.Training when Enabled(r) => (_o.Training ? "する" : "しない", _o.Training),
         Row.RollRate => ($"{_o.RollRate:0}打/秒", _o.Auto && _o.RollNo != 2),
         _ => ("しない", false),
     };

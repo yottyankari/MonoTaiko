@@ -53,10 +53,10 @@ public static class PlayerNames
 
     private const float PlateMin = 12;       // これより小さくしないと入らないときは、横につぶす (仮)
     /// <summary>ネームプレートの名前 (白い文字に黒い縁)。長い名前は、枠に入るように小さくする。center = 真ん中。Sb は Begin 済みであること。</summary>
-    public static void DrawOnPlate(GameContext ctx, string name, Vector2 center, float size, float outline)
+    public static void DrawOnPlate(GameContext ctx, string name, Vector2 center, float size, float outline, float width = NamePlate.NameWidth)
     {
-        float s = Math.Max(Math.Min(size, PlateMin), Fit(ctx, FontRole.Main, name, size, NamePlate.NameWidth)); var font = ctx.Fonts.Get(FontRole.Main, s);
-        var m = TextDraw.MeasureSpaced(font, name, FontRole.Main); float k = Math.Min(1, NamePlate.NameWidth / Math.Max(1, m.X)), edge = s < size ? Math.Max(1.8f, outline * s / size) : outline;
+        float s = Math.Max(Math.Min(size, PlateMin), Fit(ctx, FontRole.Main, name, size, width)); var font = ctx.Fonts.Get(FontRole.Main, s);
+        var m = TextDraw.MeasureSpaced(font, name, FontRole.Main); float k = Math.Min(1, width / Math.Max(1, m.X)), edge = s < size ? Math.Max(1.8f, outline * s / size) : outline;
         if (k < 1) { ctx.Sb.End(); ctx.Sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, null, null, Matrix.CreateScale(k, 1, 1) * Matrix.CreateTranslation(center.X * (1 - k), 0, 0)); }
         TextDraw.OutlinedSpaced(ctx.Sb, font, FontRole.Main, name, center - m / 2f, Color.White, Color.Black, edge);
         if (k < 1) { ctx.Sb.End(); ctx.Sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp); }

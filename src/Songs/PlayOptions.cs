@@ -30,7 +30,9 @@ public sealed class PlayOptions
     /// <summary>オートの連打の速さ (1 秒に何打か。仮)。</summary>
     public static readonly int[] RollRates = { 5, 10, 15, 20, 30, 60 };
     public int RollNo = 2; public double RollRate => RollRates[Math.Clamp(RollNo, 0, RollRates.Length - 1)];
-    public void ResetSpecial() { Auto = false; RollNo = 2; }
+    /// <summary>特訓モード。1 人のときだけ (使っていない側の太鼓で、操作するので)。記録は残さず、曲数も進まない。</summary>
+    public bool Training;
+    public void ResetSpecial() { Auto = Training = false; RollNo = 2; }
     /// <summary>もとにもどす (音符位置調整と特殊演奏オプションは、そのまま)。</summary>
     public void Reset() { SpeedNo = Random = Tone = 0; Doron = Abekobe = NoVoice = Skip = false; }
     public PlayOptions Copy() => (PlayOptions)MemberwiseClone();
@@ -48,13 +50,13 @@ public sealed class PlayOptions
         SeNotes.Assign(c);
     }
 
-    /// <summary>開発用: MT_OPT="はやさの番号,ドロン,あべこべ,ランダム,ボイスなし,音色,演奏スキップ,オート,音符位置調整|2P の分" (例 "10,1,0,2,0,3|0,0,1,0,1,0")。なければ null。</summary>
+    /// <summary>開発用: MT_OPT="はやさの番号,ドロン,あべこべ,ランダム,ボイスなし,音色,演奏スキップ,オート,音符位置調整,特訓モード|2P の分" (例 "10,1,0,2,0,3|0,0,1,0,1,0")。なければ null。</summary>
     public static PlayOptions? Dev(int side)
     {
         if (Environment.GetEnvironmentVariable("MT_OPT")?.Split('|') is not { } a || a.Length <= side || a[side].Length == 0) return null;
         var v = Array.ConvertAll(a[side].Split(','), x => int.Parse(x, CultureInfo.InvariantCulture));
         int At(int i) => i < v.Length ? v[i] : 0;
-        return new PlayOptions { SpeedNo = At(0), Doron = At(1) != 0, Abekobe = At(2) != 0, Random = At(3), NoVoice = At(4) != 0, Tone = At(5), Skip = At(6) != 0, Auto = At(7) != 0, NoteAdjust = At(8), AdjustOn = At(8) != 0 };
+        return new PlayOptions { SpeedNo = At(0), Doron = At(1) != 0, Abekobe = At(2) != 0, Random = At(3), NoVoice = At(4) != 0, Tone = At(5), Skip = At(6) != 0, Auto = At(7) != 0, NoteAdjust = At(8), AdjustOn = At(8) != 0, Training = At(9) != 0 };
     }
 }
 

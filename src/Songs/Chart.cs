@@ -32,6 +32,8 @@ public sealed class Chart
 {
     public readonly List<Note> Notes = new();
     public readonly List<BarLine> Bars = new();
+    /// <summary>小節の頭の時刻 (小節線が見えない小節も。早い順。分岐の同じ小節は、1 つに数える)。</summary>
+    public readonly List<double> Measures = new();
     public readonly List<(double Start, double End, int Branch)> Gogo = new();
     public readonly List<BranchPoint> Branches = new();
     public readonly List<(double Time, int Branch)> Holds = new();       // #LEVELHOLD: この譜面でここを通ったら、あとは分岐しない
@@ -176,7 +178,7 @@ public sealed class Chart
         void Flush()
         {
             bool first = true; double beats = st.Beats; head = st.T;
-            void Head() { if (!first) return; first = false; beats = st.Beats; if (st.BarOn) Bars.Add(new BarLine(st.T, st.Bpm, st.Scroll, branch, branch < 0 ? -1 : Branches.Count - 1)); }
+            void Head() { if (!first) return; first = false; beats = st.Beats; Measures.Add(st.T); if (st.BarOn) Bars.Add(new BarLine(st.T, st.Bpm, st.Scroll, branch, branch < 0 ? -1 : Branches.Count - 1)); }
             foreach (var m in measure)
             {
                 if (m[0] == '#') { Command(m); continue; }
@@ -203,6 +205,7 @@ public sealed class Chart
         Close(st.T);
         CutGogo();
         Length = st.T;
+        Measures.Sort(); for (int i = Measures.Count - 1; i > 0; i--) if (Measures[i] - Measures[i - 1] < 0.001) Measures.RemoveAt(i);
         SeNotes.Assign(this);
     }
 }

@@ -8,7 +8,7 @@ public sealed class LongNotes
 {
     public sealed class State
     {
-        public int Hits, Need = 1; public bool Popped, Failed;      // Need: 割れるまでの打数
+        public int Hits, Need = 1; public bool Popped, Failed, Hidden; public int Shown = -1;      // Need: 割れるまでの打数、Hidden: 出さない (特訓モードの、始めた所より前)、Shown: 特訓モードで止める前に叩いた数 (-1 = なし)
         public double LastHit = -99; public float Red;       // Red: 最後に叩いたときの赤み (0 黄色 〜 1 真っ赤)
     }
     // 連打の赤み: 長さ (秒) × RedPerSec 打 (少なくとも RedMin 打) で真っ赤。叩かないと、RedWait 秒後から黄色にもどる
@@ -20,7 +20,12 @@ public sealed class LongNotes
 
     public LongNotes(List<Note> notes) => SetNotes(notes);
     /// <summary>音符を入れかえる (譜面分岐)。前からあるものの打数は、そのまま。</summary>
-    public void SetNotes(List<Note> notes) { _notes = notes.FindAll(n => !n.IsHit); foreach (var n in _notes) _state.TryAdd(n, new State { Need = Math.Max(1, n.Hits) }); }
+    public void SetNotes(List<Note> notes) { _notes = notes.FindAll(n => !n.IsHit); foreach (var n in _notes) _state.TryAdd(n, new State { Need = Math.Max(1, n.Hits), Hidden = n.Time < _from }); }
+    private double _from = double.NegativeInfinity;
+    /// <summary>特訓モード: from から、数えなおす (それより前の連打は、出さない)。</summary>
+    public void Restart(double from) { _from = from - 1e-6; _state.Clear(); SetNotes(_notes); _first = 0; Total = 0; }
+    /// <summary>特訓モードの一時停止: 全部見えるようにする (合計は、そのまま)。</summary>
+    public void ShowAll() { _from = double.NegativeInfinity; var old = new Dictionary<Note, State>(_state); _state.Clear(); SetNotes(_notes); _first = 0; foreach (var (n, s) in old) if (_state.TryGetValue(n, out var now)) now.Shown = s.Hidden ? s.Shown : s.Hits > 0 ? s.Hits : s.Shown; }
     /// <summary>2 人で 1 つのくすだま: 打数を、相手と共通にする。</summary>
     public void Share(Note n, State s) => _state[n] = s;
     /// <summary>from から to の前までに始まる連打を、叩いた数。</summary>
@@ -33,7 +38,7 @@ public sealed class LongNotes
     public Note? At(bool don, double t)
     {
         for (int i = _first; i < _notes.Count && _notes[i].Time <= t; i++)
-            if (t < _notes[i].End && !_state[_notes[i]].Popped && (don || _notes[i].Type is 5 or 6)) return _notes[i];
+            if (t < _notes[i].End && !_state[_notes[i]].Hidden && !_state[_notes[i]].Popped && (don || _notes[i].Type is 5 or 6)) return _notes[i];
         return null;
     }
 

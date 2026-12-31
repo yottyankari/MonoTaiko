@@ -12,8 +12,8 @@ namespace MonoTaiko;
 
 /// <summary>
 /// 演奏画面の背景。04.ensogame/background の aup2 を、そのまま再生する。なければ、その分は出さない。
-///   up/番号/{n1,n2,c1,c2}/0/Anime.aup2     上 (n = ふつう、c = クリア、1・2 = 1P・2P)
-///   down/番号/0/Anime.aup2                 下 (ふつう)
+///   up/番号/{n1,n2,c1,c2}/層/Anime.aup2    上 (層 = 0, 1, 2 …。重ねて出す。AupLayers。n = ふつう、c = クリア、1・2 = 1P・2P)
+///   down/番号/層/Anime.aup2                下 (ふつう)
 ///   down/clear/名前/Anime.aup2             下 (クリア)。Config.json の LoopFrom コマまでが入りで、そこから先をくり返す。Theme のあるものは、くじに入れない
 ///   footer/番号.png                        下の帯。down の Config.json の Footer が true の背景のときに出す
 ///   dancer/番号/Config.json, dancer/番号/人/{In,Loop,Out}.aup2     踊り子
@@ -38,8 +38,8 @@ public sealed class EnsoBackground : IDisposable
     private sealed class Dancer { public Place At = null!; public int Who; public Pose Pose; public double From; }
 
     private readonly GraphicsDevice _gd; private readonly int[] _sides; private readonly double _start = Env.Now;
-    private readonly AupAnimation?[] _up = new AupAnimation?[2], _upClear = new AupAnimation?[2];
-    private AupAnimation? _down, _downClear; private int _loopFrom; private bool _downFooter, _clearFooter; private AupAnimation.Picture? _footer;
+    private static readonly AupAnimation?[] None = Array.Empty<AupAnimation?>(); private readonly AupAnimation?[][] _up = { None, None }, _upClear = { None, None };       // [1P・2P][層]
+    private AupAnimation?[] _down = None; private AupAnimation? _downClear; private int _loopFrom; private bool _downFooter, _clearFooter; private AupAnimation.Picture? _footer;
     private AupAnimation? _mob; private int _mobLoop; private Pose _mobPose; private double _mobFrom; private int _mobFall; private float _mobDrop;
     private readonly RendaEffect _renda = new(); private int _rendaSeen; private sealed class RendaConfig { public string? Move { get; set; } }
     private DancerConfig _cfg = new(); private Person[] _people = Array.Empty<Person>(); private Dancer[] _dancers = Array.Empty<Dancer>();
@@ -58,9 +58,9 @@ public sealed class EnsoBackground : IDisposable
     {
         string root = Path.Combine(Env.Default, "graphics", "04.ensogame", "background");
         string? up = Pick(Path.Combine(root, "up"), 0), down = _sides.Length == 1 ? Pick(Path.Combine(root, "down"), 1) : null, dancer = _sides.Length == 1 ? Pick(Path.Combine(root, "dancer"), 2) : null;      // 2 人プレイは、下もレーン
-        void Up(string kind, AupAnimation?[] to) { if (up != null) foreach (int s in _sides) Get(Path.Combine(up, kind + (s + 1), "0", "Anime.aup2"), a => to[s] = a); }
+        void Up(string kind, AupAnimation?[][] to) { if (up != null) foreach (int s in _sides) Layers(Path.Combine(up, kind + (s + 1)), l => to[s] = l); }
         Up("n", _up);
-        if (down != null) Get(Path.Combine(down, "0", "Anime.aup2"), a => _down = a);
+        if (down != null) Layers(down, l => _down = l);
         if (_sides.Length == 1) ReadFooter(Path.Combine(root, "footer"), down);
         if (_sides.Length == 1 && Pick(Path.Combine(root, "renda"), 6) is { } renda) _renda.Read(renda, Config<RendaConfig>(renda).Move);
         if (dancer != null) ReadDancers(dancer);
@@ -98,6 +98,13 @@ public sealed class EnsoBackground : IDisposable
             var pics = new Dictionary<string, AupAnimation.Picture>(StringComparer.OrdinalIgnoreCase); var p = people[i];
             Get(Path.Combine(folders[i], "In.aup2"), a => p.In = a, pics); Get(Path.Combine(folders[i], "Loop.aup2"), a => p.Loop = a, pics); Get(Path.Combine(folders[i], "Out.aup2"), a => p.Out = a, pics);
         }
+    }
+
+    private void Layers(string dir, Action<AupAnimation?[]> set)
+    {
+        var files = AupLayers.Files(dir); if (files.Length == 0) { Console.WriteLine($"[bg] ありません: {dir}"); return; }
+        var l = new AupAnimation?[files.Length]; for (int i = 0; i < l.Length; i++) { int n = i; Get(files[i], a => l[n] = a); }
+        set(l);
     }
 
     private void Get(string path, Action<AupAnimation> set, Dictionary<string, AupAnimation.Picture>? pics = null)
@@ -218,8 +225,8 @@ public sealed class EnsoBackground : IDisposable
         for (int i = 0; i < _sides.Length; i++)
         {
             int s = _sides[i]; var at = new Vector2(0, i == 0 ? 0 : Lower2P); float c = (float)_clearAmount[s];
-            if (c < 1 || _upClear[s] == null) _up[s]?.Draw(sb, at, t, 1);
-            if (c > 0) _upClear[s]?.Draw(sb, at, t, c);
+            if (c < 1 || _upClear[s].Length == 0 || Array.IndexOf(_upClear[s], null) >= 0) AupLayers.Draw(_up[s], sb, at, t, 1);
+            if (c > 0) AupLayers.Draw(_upClear[s], sb, at, t, c);
         }
         _renda.Draw(sb, now);
     }
@@ -227,7 +234,7 @@ public sealed class EnsoBackground : IDisposable
     private void DrawDown(SpriteBatch sb, double t, double now)
     {
         float d = (float)_clearAmount[_sides[0]]; int f = (int)((now - _clearAt) * 60);
-        _down?.Draw(sb, new Vector2(0, DownY), t, 1);
+        AupLayers.Draw(_down, sb, new Vector2(0, DownY), t, 1);
         if (d > 0 && _downClear is { } clear) clear.DrawFrame(sb, new Vector2(0, DownY), f < clear.Frames ? f : _loopFrom + (f - clear.Frames) % (clear.Frames - _loopFrom), d);
     }
 
@@ -253,7 +260,7 @@ public sealed class EnsoBackground : IDisposable
     public void Dispose()
     {
         _stop = true; _footer?.Tex?.Dispose(); _footer = null; _renda.Dispose(); foreach (var a in _all) a.Dispose();
-        _up.AsSpan().Clear(); _upClear.AsSpan().Clear(); _down = _downClear = _mob = null; _people = Array.Empty<Person>(); _dancers = Array.Empty<Dancer>();
+        _up.AsSpan().Fill(None); _upClear.AsSpan().Fill(None); _down = None; _downClear = _mob = null; _people = Array.Empty<Person>(); _dancers = Array.Empty<Dancer>();
     }
 
     // ---- 先に読んでおく分 ----

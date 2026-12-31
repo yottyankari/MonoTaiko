@@ -18,6 +18,7 @@ namespace MonoTaiko
         private double _escHeld;
         private readonly SettingsMenu _settings = new();
         private readonly RecordMenu _record = new();
+        private readonly UpdateMenu _update = new();
         private DevHarness _dev = null!;
 
         public Game1()
@@ -41,6 +42,7 @@ namespace MonoTaiko
         {
             Settings.Load(); PeakLog.Start(); LanMatch.CleanTemp();
             Skin.Load();
+            Updater.Start();
             _dev = new DevHarness();
             if (_dev.OpenMenuAtStart) _settings.Toggle();
             base.Initialize();
@@ -75,15 +77,17 @@ namespace MonoTaiko
             if (_ctx.Input.Pressed(Keys.F12) || _dev.PressF12()) Screenshot.Request();
             if (_dev.ShouldExit) Exit();
 
-            _ctx.Input.Taken = _settings.IsOpen || _record.IsOpen;
+            _ctx.Input.Taken = _settings.IsOpen || _record.IsOpen || _update.IsOpen;
             if (_settings.IsOpen) _settings.Update(_ctx);
             else if (_record.IsOpen) _record.Update(_ctx);
+            else if (_update.IsOpen) _update.Update(_ctx);
             else if (_ctx.Input.Pressed(Keys.F2)) _settings.Toggle();
+            else if (_ctx.Input.Pressed(Keys.F9) && _ctx.Scenes.Current is TitleScreen { Idle: true }) _update.Toggle();
             else if (_ctx.Input.Pressed(Keys.F11)) _record.Key();
-            KeyWatcher.Blocked = _settings.IsOpen || _record.IsOpen;
+            KeyWatcher.Blocked = _settings.IsOpen || _record.IsOpen || _update.IsOpen;
             _record.Tick(_ctx);
             InactiveSleepTime = _record.Recording || FrameLog ? System.TimeSpan.Zero : System.TimeSpan.FromMilliseconds(20);       // 窓が後ろにあると、1 コマごとに 20ms 休む (MonoGame の標準)。録画中は、動画がカクつくので休まない
-            if (!_settings.IsOpen && !_record.IsOpen && _ctx.Input.IsDown(Keys.Escape))   // Esc は、長押しで終了
+            if (!_settings.IsOpen && !_record.IsOpen && !_update.IsOpen && _ctx.Input.IsDown(Keys.Escape))   // Esc は、長押しで終了
             {
                 _escHeld += gameTime.ElapsedGameTime.TotalSeconds;
                 if (_escHeld >= EscHoldSec) Exit();
@@ -106,7 +110,9 @@ namespace MonoTaiko
             _net?.Draw(_ctx);     // 通信アイコンは、どの画面のフェードよりも前面
             _record.Capture(_presenter.Target);       // 設定の画面は、録画に入れない
             if (_settings.IsOpen) _settings.Draw(_ctx);
+            if (_ctx.Scenes.Current is TitleScreen { Idle: true } && !_update.IsOpen && !_settings.IsOpen) UpdateMenu.DrawNotice(_ctx);
             if (_record.IsOpen) _record.Draw(_ctx);
+            if (_update.IsOpen) _update.Draw(_ctx);
             Screenshot.SaveIfRequested(_presenter.Target);
             _presenter.Present(_ctx.Sb, m => _record.DrawSign(_ctx, m));
             _dev.WindowShot(GraphicsDevice);

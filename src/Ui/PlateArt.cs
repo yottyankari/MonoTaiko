@@ -16,19 +16,22 @@ public sealed class PlateArt : IDisposable
 {
     public const string Default = "";       // はじめの帯
     private const int LineH = 4;
+    private const int Bottom = 34, Tall = 60;       // ふつうの帯 (338x41) の、いちばん下の見える行 / これより背の高い絵 (384x120 など) は、上に余白があるものとして、下の端を合わせる
     // 称号 (帯の真ん中の、黒い文字。場所と大きさは仮)
     private const float TitleCx = 193, TitleCy = 19, TitleSize = 21, TitleMaxW = 210;
     private static string Root => Path.Combine(Env.Default, "graphics", "99.global", "nameplate");
 
-    private readonly Texture2D _band, _line; private readonly AupAnimation? _anime;
+    private readonly Texture2D _band, _line; private readonly AupAnimation? _anime; private readonly int _lift; private readonly DanBadge? _dan;
 
-    public PlateArt(GraphicsDevice gd, string id, int side)
+    public PlateArt(GameContext ctx, string id, int side, int cardNo)
     {
+        var gd = ctx.Gd; _dan = DanBadge.Make(ctx, cardNo);
         string? dir = Dir(id);
         _band = Gfx.LoadTexture(gd, dir != null ? Picture(dir)! : Path.Combine(Root, side == 0 ? "NewPlayerPlate_1P.png" : "NewPlayerPlate_2P.png"));
         _line = EntryScene.MakeBottomLine(gd, _band, LineH);
+        bool tall = _band.Height > Tall; if (tall) { _lift = EntryScene.BandBottom - Bottom; EntryScene.BandBottom = Bottom; }
         if (dir != null) _anime = AupAnimation.Load(gd, Path.Combine(dir, "Anime.aup2"));
-        if (_anime != null) { _anime.Clip = true; _anime.WideClip = (36, 322); }       // 流れる模様は、丸の下から、右端の線の内側まで
+        if (_anime != null) { _anime.Clip = true; _anime.WideClip = (36, tall ? _anime.Width : 322); }       // 流れる模様は、丸の下から、右端の線の内側まで (背の高い絵は、右にはみ出す飾りも描く)
     }
 
     /// <summary>帯の絵のファイル (なければ null)。</summary>
@@ -51,9 +54,10 @@ public sealed class PlateArt : IDisposable
     /// <summary>板の画像の左上に合わせて描く。</summary>
     public void Draw(SpriteBatch sb, Vector2 pos, Color c)
     {
-        if (_anime == null) sb.Draw(_band, pos, c);       // 動画には、帯の絵も入っている
-        else _anime.Draw(sb, pos + new Vector2(0, _band.Height - _anime.Height), Env.Now % _anime.Duration, c.A / 255f);
+        if (_anime == null) sb.Draw(_band, pos - new Vector2(0, _lift), c);       // 動画には、帯の絵も入っている
+        else _anime.Draw(sb, pos + new Vector2(0, _band.Height - _anime.Height - _lift), Env.Now % _anime.Duration, c.A / 255f);
         sb.Draw(_line, pos + new Vector2(0, EntryScene.BandBottom - 2), c);       // 帯と、白い部分の間の、黒い線
+        _dan?.Draw(sb, pos, c);
     }
 
     /// <summary>名前と同じ画像に、称号を描く。</summary>
@@ -65,7 +69,7 @@ public sealed class PlateArt : IDisposable
         TextDraw.Spaced(ctx.Sb, f, FontRole.Main, title, new Vector2(MathF.Round(TitleCx - m.X / 2), MathF.Round(TitleCy - m.Y / 2)), Color.Black);
     }
 
-    public void Dispose() { _band.Dispose(); _line.Dispose(); _anime?.Dispose(); }
+    public void Dispose() { _band.Dispose(); _line.Dispose(); _anime?.Dispose(); _dan?.Dispose(); }
 }
 
 /// <summary>カードの PlayerData.json (Saves/番号)。</summary>
