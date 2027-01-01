@@ -29,7 +29,8 @@ public sealed class LoopBgm : IDisposable
         try
         {
             string dir = Path.Combine(Env.Default, "sounds", "Bgm");
-            return new Loaded { In = AudioUtil.LoadStereo48k(Path.Combine(dir, name + "_in.ogg")), Loop = AudioUtil.LoadStereo48k(Path.Combine(dir, name + "_loop.ogg")) };
+            string first = Path.Combine(dir, name + "_in.ogg");      // in がなければ、loop だけ
+            return new Loaded { In = Skin.Exists(first) ? AudioUtil.LoadStereo48k(first) : Array.Empty<float>(), Loop = AudioUtil.LoadStereo48k(Path.Combine(dir, name + "_loop.ogg")) };
         }
         catch (Exception e) { Console.WriteLine($"[Audio] BGM {name} を読めませんでした ({e.Message})"); return null; }
     }

@@ -96,7 +96,7 @@ public sealed class SideSelect : IDisposable
         {
             // 名前がないとき (新規のカード): 枠の中に、2 行の説明
             var f = ctx.Fonts.Get(FontRole.Sub, NoteSize);
-            string[] lines = { "新規のバナパスポートカードです", "一度使用するとデータ移行用としては使用できなくなります" };
+            string[] lines = { "新しいカードです", "名前をきめて、あたらしくはじめます" };
             float lh = 34f, y0 = NoteCenterY - lh * (lines.Length - 1) / 2f;
             for (int i = 0; i < lines.Length; i++)
             {

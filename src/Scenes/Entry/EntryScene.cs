@@ -154,7 +154,7 @@ public sealed class EntryScene : IScene
     private readonly ReaderStatus _reader;
     private readonly TimerDisplay _timer;
     private LoopBgm? _bgm;
-    private LoopBgm.Loaded? _nameBgm; private bool _nameBgmSwitched;   // 名前を決める場面の BGM (nameentry)
+    private LoopBgm.Loaded? _nameBgm; private bool _nameBgmTried, _nameBgmSwitched;   // 名前を決める場面の BGM (nameentry)
     private double _start = -1;     // 最初の Update で始める (画像・音を読む時間で、フェードが進まないように)
     private RenderTarget2D? _barText;      // CreditBar の上の文字 (バーと同じ大きさの画像)
     private int _barTextCoins = -1;
@@ -259,12 +259,12 @@ public sealed class EntryScene : IScene
         if (Credits.Coins != _barTextCoins) { RenderBarText(ctx); _coin.PrepareCreditOnly(Credits.Coins); }
         if (_start >= 0 && Env.Now - _start >= FireworksAt) _fireworks.Update(Env.Now);   // ぼかしが出きってから、花火を出しはじめる
         if (NameEntry && !_nameInputPlayed && Env.Now >= NameBgStart + NameBgSec) { _nameInputPlayed = true; Sfx.Play(_nameInput); Console.WriteLine($"[name] {Env.Now:0.00} NameInput (背景が出はじめて {Env.Now - NameBgStart:0.00} 秒、長さ {(_nameInput?.Length ?? 0) / 2.0 / AudioUtil.OutRate:0.00} 秒)"); }      // 背景が出きって、文字をえらべるようになったとき、1 回
-        if (NewAccount && _nameBgm == null && !_nameBgmSwitched) _nameBgm = LoopBgm.Load("nameentry");         // 先に、読んでおく
+        if (NewAccount && !_nameBgmTried) { _nameBgmTried = true; _nameBgm = LoopBgm.Load("nameentry"); }         // 先に、読んでおく (読めなくても、1 回だけ)
         if (NameEntry && !_nameBgmSwitched && _nameBgm != null && _bgm != null)      // 名前を決める場面に入ったら、いまの BGM の同じ場所から、nameentry に切りかえる
         {
             _nameBgmSwitched = true;
             var nb = LoopBgm.Continue(_nameBgm, _bgm);
-            if (nb != null) { _bgm.Dispose(); _bgm = nb; nb.Start(); }
+            if (nb != null) { _bgm.Dispose(); _bgm = nb; nb.Start(); Console.WriteLine($"[name] {Env.Now:0.00} BGM を nameentry に切りかえた"); }
         }
         if (_start >= 0) return;
         _start = Env.Now;                  // 最初のフレーム: フェード (と音) の始まり
@@ -991,7 +991,7 @@ public sealed class EntryScene : IScene
             else TextDraw.OutlinedSpaced(ctx.Sb, f, role, t, pt - m / 2f, fill * a, edge.Value * a, r);
         }
         Mid(FontRole.Main, 46, "この名前でよろしいですか?", c + new Vector2(0, -127.5f), Color.White, Color.Black, 5f);
-        Mid(FontRole.Sub, 26, "名前はドンだーひろばでいつでもかえられるよ", c + new Vector2(0, -77.5f), Color.White, new Color(50, 20, 10), 3f);
+        Mid(FontRole.Sub, 26, "名前はあとから、SavesフォルダのPlayerData.jsonでかえられるよ", c + new Vector2(0, -77.5f), Color.White, new Color(50, 20, 10), 3f);
         string[] lab = { "はい", "いいえ" };
         for (int i = 0; i < 2; i++)
         {
