@@ -27,16 +27,16 @@ public sealed class AiView : IDisposable
         _gd = ctx.Gd;
         foreach (var s in new[] { "enso/Lane", "enso/MiniTaiko_Back", "enso/AiDon_Plate", "enso/Score_Ai", "enso/Score_Player", "enso/Score_Label", "enso/Timer_Bar", "enso/Timer_Frame", "enso/floor/Back", "enso/floor/Back_Win", "enso/floor/Back_Lose", "enso/attack/Ai", "enso/attack/Player", "enso/effect/Star", "enso/effect/Rays", "enso/effect/Win_Ornament_Left", "enso/effect/Win_Ornament_Right", "enso/attack/Angry", "enso/attack/Angry_Light", "enso/attack/Landing",
             "enso/badge/Frame_5", "enso/badge/Frame_3", "enso/badge/Now", "enso/badge/White", "enso/badge/Win_Small", "enso/badge/Lose_Small", "enso/badge/Crown_Silver", "enso/badge/Crown_Gold", "enso/badge/Crown_Rainbow", "enso/badge/Win_Light", "enso/badge/Lose_Light",
-            "ending/Lose_Disc", "ending/Lose_Ring", "ending/Win_Laurel", "ending/Win_Laurel_Gold", "ending/Win_Shouri", "ending/Win_Battle", "ending/Win_Glow", "ending/Win_Rays", "ending/Star", "ending/Triangle", "ending/Triangle_Purple", "ending/Triangle_White", "ending/Triangle_Rainbow", "ending/Full_Text", "ending/Full_Text_Light", "ending/Full_Disc", "ending/Donda_Text", "ending/Donda_Text_Light", "ending/Donda_Disc", "ending/Donda_Rays", "ending/Donda_Burst" }) T(s);       // はじめに全部読む (途中でカクッとならないように)
+            "ending/Lose_Disc", "ending/Lose_Text", "ending/Lose_Circuit", "ending/Lose_Ring", "ending/Win_Laurel", "ending/Win_Laurel_Gold", "ending/Win_Shouri", "ending/Win_Battle", "ending/Win_Glow", "ending/Win_Rays", "ending/Star", "ending/Triangle", "ending/Triangle_Purple", "ending/Triangle_White", "ending/Triangle_Rainbow", "ending/Full_Text", "ending/Full_Text_Light", "ending/Full_Disc", "ending/Donda_Text", "ending/Donda_Text_Light", "ending/Donda_Disc", "ending/Donda_Rays", "ending/Donda_Burst" }) T(s);       // はじめに全部読む (途中でカクッとならないように)
         for (int i = 0; i < 10; i++) { T("enso/Score_Number_" + i); RollNumber(i); }
         for (int i = 0; i < 5; i++) RollFan(i);
         T("enso/attack/Player_Trail"); T("enso/attack/Ai_Trail");
         for (int i = 0; i < 6; i++) { T("enso/badge/Win_Spin_" + i); T("enso/badge/Lose_Spin_" + i); }
         _plateName = Text(ctx, foe, PlayerNames.Fit(ctx, FontRole.Main, foe, 30, 250), 3.5f, Color.White, Color.Black);
-        // 「バトル終了」は、絵がないので、文字で描く (仮)
+        // 「バトル終了」の文字 (Lose_Text がないスキンで使う)
         var teal = new Color(70, 214, 206); _overBattle = Text(ctx, "バトル", 112, 10, teal, new Color(18, 104, 122)); _overEnd = Text(ctx, "終了", 210, 14, teal, new Color(18, 104, 122));
         for (int i = 0; i < 5; i++) _no[i] = Text(ctx, i + 1 + "区", 17, 0, Color.White, Color.Black);
-        _up = new[] { MakeUpper(true), MakeUpper(false) }; _down = new[] { MakeLower(true), MakeLower(false) }; _upBare = new[] { Make(true, UpTop, UpH, NoLines, UpShape), Make(false, UpTop, UpH, NoLines, UpShape) }; _downBare = new[] { Make(true, DownTop, DownH, NoLines, DownShape), Make(false, DownTop, DownH, NoLines, DownShape) }; _gold = Gild(_up[0]); _halo = MakeHalo();
+        _up = new[] { MakeUpper(true), MakeUpper(false) }; _down = new[] { MakeLower(true), MakeLower(false) }; _upBare = new[] { Make(true, UpTop, UpH, NoLines, UpShape), Make(false, UpTop, UpH, NoLines, UpShape) }; _downBare = new[] { Make(true, DownTop, DownH, NoLines, DownShape), Make(false, DownTop, DownH, NoLines, DownShape) }; _gold = Gild(_up[0]); _emblem = Stamp(_up[0], T("enso/floor/Win_Emblem")) ?? Gild(_up[0]); _halo = MakeHalo();
     }
     public static RenderTarget2D Text(GameContext ctx, string text, float size, float edge, Color fill, Color edgeColor, FontRole role = FontRole.Main)
     {
@@ -79,7 +79,21 @@ public sealed class AiView : IDisposable
         var t = new Texture2D(_gd, 1920, h); t.SetData(px); return t;
     }
 
-    // バトルに勝ったあとの、上の床: 真ん中ほど、白っぽい金色に光る (線はそのまま)。色は動画を見て合わせたもの
+    // バトルに勝ったあとの、上の床: 葉っぱに囲まれた印が、線の下に光る (動画から)。線は、印の白いところほど、うすく見える。絵のないスキンは null
+    private readonly Texture2D _emblem;
+    private Texture2D? Stamp(Texture2D from, Texture2D? mark)
+    {
+        if (mark == null || mark.Width != from.Width || mark.Height != from.Height) return null;
+        var px = new Color[from.Width * from.Height]; from.GetData(px); var m = new Color[px.Length]; mark.GetData(m); var bright = new Color[px.Length]; _gold.GetData(bright); for (int i = 0; i < px.Length; i++) px[i] = Color.Lerp(px[i], bright[i], 0.4f);        // 床ぜんたいも、少し明るい
+        for (int i = 0; i < px.Length; i++)
+        {
+            if (px[i].A == 0 || m[i].A == 0) continue;
+            float ink = Math.Max(px[i].R, Math.Max(px[i].G, px[i].B)) / 255f, k = ink + (1 - ink) * (0.1f + 0.64f * m[i].B / 255f), rest = 1 - m[i].A / 255f;
+            px[i] = new Color((int)Math.Min(255, m[i].R * k + px[i].R * rest), (int)Math.Min(255, m[i].G * k + px[i].G * rest), (int)Math.Min(255, m[i].B * k + px[i].B * rest), 255);
+        }
+        var t = new Texture2D(_gd, from.Width, from.Height); t.SetData(px); return t;
+    }
+    // 区間に勝ったときの、上の床 (うすく重ねる): 真ん中ほど、白っぽい金色に光る (線はそのまま)。色は動画を見て合わせたもの
     private readonly Texture2D _gold, _halo;
     private Texture2D Gild(Texture2D from)
     {
@@ -106,12 +120,15 @@ public sealed class AiView : IDisposable
 
     private static readonly double[] DevEnd = (Environment.GetEnvironmentVariable("MT_AIEND") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(double.Parse).ToArray();       // 開発用: 区間の終わりの動きを、このコマで止める (0.5 秒ごとに次へ)
     private static double Since(AiBattle b, double now) { double s = now - b.EndedAt; return s >= 0 && s < DevEnd.Length * 0.5 && !b.Over ? DevEnd[(int)(s / 0.5)] / 60 + 0.001 : s; }
+    private static readonly double[] DevOver = (Environment.GetEnvironmentVariable("MT_AIOVER") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(double.Parse).ToArray();       // 開発用: バトルの終わりを、0.5 秒ごとに、この秒で止めて見る
+    public static double OverTime(double s) => s >= 0 && s < DevOver.Length * 0.5 ? DevOver[(int)(s / 0.5)] : s;
     private float _endPos; private double _endSeen = -99;        // 区間が終わったときの、境目の場所
     private float _pos; private double _posAt = -1;        // いま描いている、境目の場所
     private void Move(AiBattle b, double now, double end)
     {
         double dt = _posAt < 0 ? 0 : Math.Clamp(now - _posAt, 0, 0.1); _posAt = now; double s = Since(b, now); if (b.EndedAt != _endSeen) { _endSeen = b.EndedAt; _endPos = _pos; }
         if (end >= 0 && b.Result.Won) { _pos = (float)Math.Min(10.5, -10.5 + 21 * end / 0.57); return; }        // バトルに勝った: いちど全部が青になって、左から赤で塗りかわる
+        if (end >= 0) { _pos = Math.Max(-10.5f, 8 - (int)(end * 60) / 2); return; }        // 負けた: いちど全部が赤になって、2 コマに 1 列ずつ、右から青で塗りかわる (動画から)
         if (b.Last >= 0 && (s < AiBattle.SectionSec || b.Over)) { int f = (int)(s * 60); float to = f >= 38 ? 10.5f : -9 + f / 2; _pos = b.Win[b.Last] == true ? to : -to; return; }       // 区間の終わり: いちど全部が相手の色になって、2 コマに 1 列ずつ、勝ったほうの色で塗りかわる (コマ送りの画像から)
         _pos += (Math.Clamp(b.Diff, -AiBattle.Limit, AiBattle.Limit) - _pos) * (float)(1 - Math.Exp(-dt / 0.07));       // 押されて動く速さは仮
     }
@@ -133,7 +150,7 @@ public sealed class AiView : IDisposable
         double f = intro * 60 + 1; bool full = f >= OpenAt; float lu = _pos - 0.5f, ru = _pos + 0.5f, cut = 9.5f - (f < 1 ? 0 : Math.Min(9, (int)((f - 1) / 3) + 1)), bare = full ? -1 : 8.5f - 1.68f * (float)(f - LineAt);
         for (int i = 0; i < UpH; i++) { int y = UpTop + i; Row(_up, _upBare, i, y, 1, u => UpX(u, y)); }
         Row(_down, _downBare, 0, DownTop, DownH, DownX);
-        if (won && end > 0.5) sb.Draw(_gold, new Vector2(0, UpTop), Color.White * (float)Math.Clamp((end - 0.5) / 0.2, 0, 1));
+        if (won && end > 0.5) { float k = (float)Math.Clamp((end - 0.5) / 0.2, 0, 1); sb.Draw(_emblem, new Vector2(0, UpTop), Color.White * k); Light(77, 28, 0.9f * k, AiBattle.Limit); }        // 右はしの列も、光ったまま (上の床だけ)
         if (ended && !won && win && s > 0.65) sb.Draw(_gold, new Vector2(0, UpTop), Color.White * (0.38f * (float)Math.Clamp((s - 0.65) / 0.1, 0, 1)));       // 塗りおわると、上の床が少し明るくなる
         if (full && Math.Abs(_pos) < 10)
         {
@@ -151,10 +168,10 @@ public sealed class AiView : IDisposable
             void Part(Texture2D tex, float from, float to) { int l = (int)Math.Clamp(Math.Round(from), 0, 1920), r = (int)Math.Clamp(Math.Round(to), 0, 1920); if (r > l) sb.Draw(tex, new Vector2(l, y), new Rectangle(l, src, r - l, h), Color.White); }
         }
         // 境目の光。half = 真ん中からの幅 (下の床での px)、halo = そのうち、黄色いふちの幅。上の床は、奥ほど細い
-        void Light(float half, float halo, float a)
+        void Light(float half, float halo, float a, float? at = null)
         {
-            var c = Color.White * a; const int over = 10;
-            Strip(DownTop, DownH, DownX(lu), DownX(ru), 1, 47);
+            var c = Color.White * a; const int over = 10; float lu = (at ?? _pos) - 0.5f, ru = (at ?? _pos) + 0.5f;
+            if (at == null) Strip(DownTop, DownH, DownX(lu), DownX(ru), 1, 47);
             for (int i = -over; i < UpH; i++) { float y = Math.Max(UpTop, UpTop + i); Strip(UpTop + i, 1, UpX(lu, y), UpX(ru, y), Pitch(y) / 106, i < 0 ? (i + over) * 47 / over : 47); }
             void Strip(int y, int h, float l, float r, float k, int row)
             {
@@ -163,7 +180,8 @@ public sealed class AiView : IDisposable
                 sb.Draw(_halo, new Vector2(inner, y), new Rectangle(row, 0, 1, 1), c, 0, Vector2.Zero, new Vector2(inner2 - inner, h), SpriteEffects.None, 0);
             }
         }
-        if (f < DropFrom || won && end > 0.35) return;
+        if (won && end > 0.35 && end < 2.95 && b.Last >= 0 && b.Win[b.Last] == true) Ornaments(sb, s * 60, (float)Math.Min(1, (2.95 - end) / 0.3));        // 左右の飾りは、「バトル勝利」のあとまで残る (動画から)
+        if (f < DropFrom || end > (won ? 0.35 : 0.1)) return;
         DrawCharas(sb, b, me, ai, now, s, ended, win, intro);
     }
     private static Color Rgb(int c) => new((c >> 16) & 255, (c >> 8) & 255, c & 255);
@@ -174,6 +192,13 @@ public sealed class AiView : IDisposable
     private static readonly float[] DropX = { 285, 250, 214, 177, 140, 116, 87, 60, 39, 19, 0 }, DropY = { 222, 206, 190, 172, 151, 131, 107, 84, 57, 31, 0 };        // 着地する場所からのずれ (1 コマごと。ななめ上の外から来る)
     private const double BackTo = 19, HitAt = 24;        // 区間の終わり: ここまで下がる / ぶつかる (コマ)
     private static readonly float[] HomeX = { 0, 0.03f, 0.1f, 0.18f, 0.28f, 0.41f, 0.61f, 0.82f, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }, HomeY = { 0, 8, 22, 28, 48, 48, 50, 38, 24, 18, 11, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0 };        // 真ん中へもどるときの、進みぐあいと高さ (1 コマごと)
+    // 左右の飾り: 下から上がってきて、そのあとは、ゆっくり外へ広がる。fr = 区間が終わってからのコマ
+    private void Ornaments(SpriteBatch sb, double fr, float a)
+    {
+        float rise = Curve(OrnamentY, (float)(fr / 10)), drift = Math.Min(20, 0.5f * (float)Math.Max(0, fr - 10)), turn = 0.014f * (float)Math.Min(fr, 60);
+        for (int i = -1; i <= 1; i += 2) { float x = i < 0 ? 695 : 1423; Mid(sb, T("ending/Triangle_Purple"), x, 161, 2.45f, 0.9f * a, -i * turn); Mid(sb, T("ending/Triangle_White"), x, 165, 1.24f, a, -i * turn); }       // 白い三角 (回る速さは仮)
+        Mid(sb, T("enso/effect/Win_Ornament_Left"), 308 - drift, 157 + rise, 1, a, 0, SpriteEffects.FlipHorizontally); Mid(sb, T("enso/effect/Win_Ornament_Right"), 1565 + drift, 157 + rise, 1, a, 0, SpriteEffects.FlipHorizontally);
+    }
     private static readonly float[] FireWide = { 0.35f, 0.52f, 0.71f, 0.88f }, OrnamentY = { 300, 260, 205, 165, 125, 105, 72, 50, 29, 2, 0 }, BadgeSize = { 2.69f, 2.33f, 2.08f, 1.8f, 1.46f, 1.25f, 1 };
     private static readonly float[] SparkSize = { 0.7f, 0.815f, 0.925f, 0.97f, 1.03f, 1.145f, 1.17f, 1.2f, 1.22f, 1.24f }, SparkAlpha = { 1, 1, 1, 1, 1, 1, 0.65f, 0.4f, 0.22f, 0.08f };
    
@@ -229,12 +254,7 @@ public sealed class AiView : IDisposable
                 sb.End(); Gfx.Begin(sb);
             }
         }
-        if (win)       // 左右の飾り: 下から上がってきて、そのあとは、ゆっくり外へ広がる
-        {
-            float rise = Curve(OrnamentY, (float)(fr / 10)), drift = Math.Min(20, 0.5f * (float)Math.Max(0, fr - 10)), turn = 0.014f * (float)Math.Min(fr, 60);
-            for (int i = -1; i <= 1; i += 2) { float x = i < 0 ? 695 : 1423; Mid(sb, T("ending/Triangle_Purple"), x, 161, 2.45f, 0.9f, -i * turn); Mid(sb, T("ending/Triangle_White"), x, 165, 1.24f, 1, -i * turn); }       // 白い三角 (回る速さは仮)
-            Mid(sb, T("enso/effect/Win_Ornament_Left"), 308 - drift, 157 + rise, 1, 1, 0, SpriteEffects.FlipHorizontally); Mid(sb, T("enso/effect/Win_Ornament_Right"), 1565 + drift, 157 + rise, 1, 1, 0, SpriteEffects.FlipHorizontally);
-        }
+        if (win) Ornaments(sb, fr, 1);
         if (show > 0 && T("enso/effect/Star") is { } star)
             for (int i = 0; i < 9; i++)
             {
@@ -244,7 +264,7 @@ public sealed class AiView : IDisposable
     }
 
     // ---- レーンの前: 成績の板・区間の札・時計 ----
-    private static readonly Vector2 BoardPos = new(9, 86), AiBoardPos = new(9, 631), FramePos = new(227, 132), TimerPos = new(300, 263), PlatePos = new(-12, 547), BadgePos = new(594, 149);
+    private static readonly Vector2 BoardPos = new(9, 86), AiBoardPos = new(9, 631), FramePos = new(224, 132), TimerPos = new(300, 263), PlatePos = new(-12, 547), BadgePos = new(594, 149);
     private static readonly Color Green = new(0, 255, 0), Yellow = new(255, 240, 0);
     public void DrawFront(SpriteBatch sb, AiBattle b, double t, double now)
     {
@@ -261,7 +281,7 @@ public sealed class AiView : IDisposable
         if (T(b.Sections == 5 ? "enso/badge/Frame_5" : "enso/badge/Frame_3") is { } fr) sb.Draw(fr, FramePos, Color.White);
         for (int i = 0; i < b.Sections; i++)
         {
-            var at = FramePos + new Vector2(48 + 46.7f * (i + (5 - b.Sections)), i % 2 == 0 ? 46 : 66);
+            var at = FramePos + new Vector2(MathF.Round(51.3f + 46.4f * (i + (5 - b.Sections))), i % 2 == 0 ? 45 : 67);        // 枠の、ひし形の真ん中
             if (i == b.Index) { Mid(sb, T("enso/badge/Now"), at.X, at.Y, 1); Mid(sb, T("enso/badge/White"), at.X, at.Y, 1, BadgePulse(now)); }
             else if (i < b.Index && (i < b.Last || s >= 1.7)) Mid(sb, T(b.Win[i] == true ? "enso/badge/Win_Small" : "enso/badge/Lose_Small"), at.X, at.Y, i == b.Last && s < 1.85 ? 1 + (float)(1.85 - s) * 3 : 1);
         }
@@ -291,16 +311,19 @@ public sealed class AiView : IDisposable
     { if (t != null && alpha > 0 && scale > 0) sb.Draw(t, new Vector2(x, y), null, Color.White * Math.Min(1, alpha), turn, new Vector2(t.Width / 2f, t.Height / 2f), scale, fx, 0); }
 
     // ---- バトルの終わり。s = 始まってからの秒 ----
+    private readonly LoseEnding _lose = new();
+    /// <summary>負けたときに、画面を暗くする (曲名の板より前に描く)。</summary>
+    public void DrawLoseDim(SpriteBatch sb, double s) => _lose.DrawDim(sb, s);
     public void DrawEnding(SpriteBatch sb, bool won, double s, double now)
     {
         if (s < 0) return;
         if (!won)
         {
-            sb.Draw(Gfx.Pixel, new Rectangle(0, 0, Gfx.W, Gfx.H), Color.Black * (0.78f * (float)Math.Clamp(s / 0.2, 0, 1)));
-            float ring = 1.14f * Pop((s - 0.15) / 0.35), disc = 1.14f * Pop((s - 0.3) / 0.3), flash = (float)(s is >= 0.75 and < 1.05 ? 1 - (s - 0.75) / 0.3 : 0);
-            Mid(sb, T("ending/Lose_Ring"), 960, 540, ring, 1, (float)(s * 0.25)); Mid(sb, T("ending/Lose_Disc"), 960, 540, disc, 1, (float)(-s * 0.18));
-            float a = (float)Math.Clamp((s - 0.5) / 0.12, 0, 1); Mid(sb, _overBattle, 960, 380, 1, a); Mid(sb, _overEnd, 960, 582, 1, a);
-            if (flash > 0) { sb.End(); Gfx.Begin(sb, additive: true); Mid(sb, T("ending/Lose_Disc"), 960, 540, 1.14f * (1.1f + 0.25f * (1 - flash)), flash); sb.End(); Gfx.Begin(sb); }
+            _lose.Draw(sb, s, T("ending/Lose_Circuit"), T("ending/Lose_Ring"), T("ending/Lose_Disc"), (k, a) =>
+            {
+                if (T("ending/Lose_Text") is { } t) { Mid(sb, t, 960, 544, k, a); return; }
+                Mid(sb, _overBattle, 960, 544 - 158 * k, 1.2f * k, a); Mid(sb, _overEnd, 960, 544 + 48 * k, 1.3f * k, a);       // 絵がないスキンでは、文字で描く
+            });
             return;
         }
         if (s >= AiBattle.WinSec) return;
@@ -313,7 +336,6 @@ public sealed class AiView : IDisposable
         float d = (float)Math.Clamp((s - 0.42) / 0.23, 0, 1); Mid(sb, T("ending/Win_Shouri"), 960, 645, 2 - d, d * vis);
         if (s > 0.6 && T("ending/Triangle") is { } tri)
             for (int i = 0; i < 26; i++) { float a = i * 2.399f, far = 330 + (i * 71 % 190) + (float)(s - 0.6) * (170 + i * 37 % 160); Mid(sb, tri, 960 + MathF.Cos(a) * far * 1.35f, 540 + MathF.Sin(a) * far, 0.12f + i % 5 * 0.07f, vis * (float)Math.Clamp(2.2 - s, 0, 1), a * 3 + (float)s * 2); }      // 飛び散る三角 (仮)
-        static float Pop(double u) { float x = (float)Math.Clamp(u, 0, 1); return x < 0.75f ? 1.08f * MathF.Sin(x / 0.75f * MathF.PI / 2) : 1.08f - 0.08f * (x - 0.75f) / 0.25f; }
     }
 
     // ---- フルコンボ・ドンダフルコンボ。s = 始まってからの秒。大きい文字が縮んで出て、円が開いて、光って、三角が飛び散る ----
@@ -348,6 +370,6 @@ public sealed class AiView : IDisposable
     public void Dispose()
     {
         foreach (var t in _t.Values) t?.Dispose(); foreach (var t in _up) t.Dispose(); foreach (var t in _down) t.Dispose(); foreach (var t in _no) t.Dispose();
-        _plateName.Dispose(); _gold.Dispose(); _halo.Dispose(); foreach (var t in _upBare) t.Dispose(); foreach (var t in _downBare) t.Dispose(); _overBattle.Dispose(); _overEnd.Dispose();
+        _lose.Dispose(); _plateName.Dispose(); _gold.Dispose(); _emblem.Dispose(); _halo.Dispose(); foreach (var t in _upBare) t.Dispose(); foreach (var t in _downBare) t.Dispose(); _overBattle.Dispose(); _overEnd.Dispose();
     }
 }

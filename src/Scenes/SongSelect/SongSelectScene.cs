@@ -1005,7 +1005,7 @@ public sealed partial class SongSelectScene : IScene
         var rt = new RenderTarget2D(gd, (int)ImgW, (int)ImgH);
         gd.SetRenderTarget(rt); gd.Clear(Color.Transparent);
         sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
-        int size = it.Kind == Kind.Song ? 46 : it.Deco != null ? 54 : 52, size0 = size; var f = ctx.Fonts.Get(FontRole.Main, size);   // 曲名は、少しだけ小さく
+        int size = it.Kind is Kind.Song or Kind.Back ? 42 : it.Deco != null ? 54 : 52, size0 = size; var f = ctx.Fonts.Get(FontRole.Main, size);   // 曲名と「とじる」は、少し小さい (同じ曲の、参考の画面と比べた)
         var ts = TextDraw.MeasureSpaced(f, it.Title, FontRole.Main, it.Deco != null);
         while (ts.X > 740 && size > 28) { size -= 2; f = ctx.Fonts.Get(FontRole.Main, size); ts = TextDraw.MeasureSpaced(f, it.Title, FontRole.Main, it.Deco != null); }   // 長い曲名は、はみ出さないように、小さくする (縁も、同じ割合で細くする)
         TextDraw.OutlinedSpaced(sb, f, FontRole.Main, it.Title, new Vector2(ImgW / 2f - ts.X / 2f, VisTop + VisH / 2f - ts.Y / 2f), Color.White, EdgeOf(it.Bar), 7f * size / size0, it.Deco != null);
@@ -1013,17 +1013,17 @@ public sealed partial class SongSelectScene : IScene
         return rt;
     }
 
-    private const int DescPitch = 52;        // 説明が 2 行のときの、行の間隔 (参考の画面から)
+    private const int DescPitch = 52, SubPitch = 30;        // 説明・曲のサブタイトルが 2 行のときの、行の間隔 (参考の画面から)
     private static RenderTarget2D MakeDesc(GameContext ctx, Item it)
     {
         var gd = ctx.Gd; var sb = ctx.Sb;
-        var lines = it.Desc.Split('\n'); var rt = new RenderTarget2D(gd, 800, 60 + DescPitch * (lines.Length - 1));
+        var lines = it.Desc.Split('\n'); int pitch = it.Kind == Kind.Song ? SubPitch : DescPitch; var rt = new RenderTarget2D(gd, 800, 60 + pitch * (lines.Length - 1));
         gd.SetRenderTarget(rt); gd.Clear(Color.Transparent);
         sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
         var role = it.Kind == Kind.Song ? FontRole.Main : FontRole.Sub;      // 曲のサブタイトルは、Main フォント
-        int dsz = it.Kind == Kind.Song ? 24 : it.Deco != null ? 32 : 30, dsz0 = dsz; var f = ctx.Fonts.Get(role, dsz); float Wide() { float w = 0; foreach (var l in lines) w = Math.Max(w, TextDraw.MeasureSpaced(f, l, role, it.Deco != null).X); return w; }
+        int dsz = it.Kind == Kind.Song ? lines.Length > 1 ? 17 : 24 : it.Deco != null ? 32 : 30, dsz0 = dsz; var f = ctx.Fonts.Get(role, dsz); float Wide() { float w = 0; foreach (var l in lines) w = Math.Max(w, TextDraw.MeasureSpaced(f, l, role, it.Deco != null).X); return w; }
         while (Wide() > 760 && dsz > 12) { dsz -= 1; f = ctx.Fonts.Get(role, dsz); }
-        for (int i = 0; i < lines.Length; i++) { var ds = TextDraw.MeasureSpaced(f, lines[i], role, it.Deco != null); TextDraw.OutlinedSpaced(sb, f, role, lines[i], new Vector2(400 - ds.X / 2f, 30 + DescPitch * i - ds.Y / 2f), Color.White, EdgeOf(it.Bar), (it.Deco != null ? 4f : 3f) * dsz / dsz0, it.Deco != null); }
+        for (int i = 0; i < lines.Length; i++) { var ds = TextDraw.MeasureSpaced(f, lines[i], role, it.Deco != null); TextDraw.OutlinedSpaced(sb, f, role, lines[i], new Vector2(400 - ds.X / 2f, 30 + pitch * i - ds.Y / 2f), Color.White, EdgeOf(it.Bar), (it.Deco != null ? 4f : 3f) * dsz / dsz0, it.Deco != null); }
         sb.End(); gd.SetRenderTarget(null);
         return rt;
     }

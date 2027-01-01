@@ -82,7 +82,7 @@ public sealed class DanView : IDisposable
         float a = Cracked(run) && run.CloseAt < 0 ? run.Movie!.TitleAlpha(now, TitleFade) : 1 - (float)Math.Clamp((now - run.OpenAt - TitleOut) / TitleFade, 0, 1); if (a <= 0) return;
         var sb = ctx.Sb; float w = Math.Min(1, 1300f / title.Width);
         sb.Draw(title, new Vector2(TitleX, TitleY), null, Color.White * a, 0, new Vector2(title.Width, title.Height) / 2, w, SpriteEffects.None, 0);
-        if (sub.Length > 0) Center(ctx, FontRole.Main, SubSize, sub, new Vector2(TitleX, SubY), Color.White * a, Color.Black * (a * a * a), SubEdge);
+        if (sub.Length > 0) { var l = sub.Split('\n'); for (int i = 0; i < l.Length; i++) Center(ctx, FontRole.Main, SubSize, l[i], new Vector2(TitleX, SubY + SubSize * 1.25f * i), Color.White * a, Color.Black * (a * a * a), SubEdge); }
     }
 
     private static void Center(GameContext ctx, FontRole role, float size, string s, Vector2 at, Color fill, Color edge, float r)

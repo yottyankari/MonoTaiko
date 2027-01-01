@@ -610,7 +610,7 @@ public sealed class EntryScene : IScene
     }
 
     // ---- どんちゃん / かっちゃんの登場 (画面の横の外から、横にまっすぐ入り、途中から斜めに落ちて、着地する。normal を流しながら) ----
-    private const int NormalFrames = 26;                       // normal の 0〜25
+    internal const int NormalFrames = 26;                      // normal の 0〜25 (リザルトの待っている動きも同じ)
     private const double NormalSpeed = 1.0;                      // normal をくり返す速さ (1 = 60fps)
     private const double ArrivalSec = 0.35;                    // 着地までの時間
     private const float BodyCenterX = 354f, BodyBottom = 524f;  // 720x640 のコマの中での、体の横の中心と、足元 (ふちの透明を除く)

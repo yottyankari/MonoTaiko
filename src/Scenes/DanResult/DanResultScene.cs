@@ -54,7 +54,7 @@ public sealed class DanResultScene : IScene
         _total = run.Total; int mark = run.Mark(points); _rank = mark == 0 ? 0 : (mark + 2) / 3; _ring = mark == 0 ? 0 : (mark - 1) % 3; _gauge = (int)(points / 100);
         _chara.NeedDan(_rank > 0); _chara.NeedResult();
         var c = run.Course; _songs = c.Songs.Select(s => { try { var i = SongLibrary.LoadSong(s.Tja); return (i.Title, s.Course, i.Levels[s.Course]); } catch { return ("", s.Course, 0); } }).ToArray();
-        if (_rank > 0 && c.Plate < Names.Length) _word = (Names[c.Plate] + "合格").Select(x => Glyphs.IndexOf(x)).ToArray();       // 創作と外伝は字がないので、合格の画面は出さない (仮)
+        if (_rank > 0 && c.Plate < Names.Length) _word = (Names[c.Plate] + "合格").Select(x => Glyphs.IndexOf(x)).ToArray();       // 外伝は字がないので、合格の画面は出さない (仮)
         _soul = EnsoAssets.GaugeOnly(ctx.Gd); _a = new DanResultArt(ctx.Gd, c.Plate, _rank, _ring,
             _word.Length == 0 ? null : _ring switch { 0 => "bg_w", 1 => "bg_g", _ => "bg_r" }, _rank == 2 ? "text_gold" : "text_silver", _word);       // 背景は輪の色、字は合格の色 (虹と金のほかは仮)
         _hasShoudan = _word.Length > 0 && _a["shoudan/" + (_ring switch { 0 => "bg_w", 1 => "bg_g", _ => "bg_r" })] != null;

@@ -91,7 +91,7 @@ public sealed class ResultScene : IScene
         if (_songs != LanMatch.NoCount) SongCountView.Result.Draw(ctx, _a.SongCount, _songNo, _songs);       // LAN 対戦は、何曲でも続けられるので、出さない
         sb.End();
         foreach (var p in _players) p.Draw(ctx, f, now);
-        if (_ai != null) { Gfx.Begin(sb); _ai.Draw(sb, f); sb.End(); }
+        if (_ai != null) { _ai.Begin(sb, f); _ai.Draw(sb, f); sb.End(); }
         Gfx.Begin(sb);
         Gfx.FillBlack(sb, 1 - f / FadeIn); if (_leaveAt >= 0 && _ending == null) Gfx.FillBlack(sb, (float)((now - _leaveAt) / FadeOutSec));
         sb.End();

@@ -163,10 +163,13 @@ public sealed class ResultPlayer : IDisposable
     public float StillAt { get; set; } = -1;
     private const float JumpDelay = 120;       // 声が、いちど切れて、また始まるところ (2 秒め) でジャンプする (仮)
 
+    private double _charaFrom = -1;            // 画面が出た時刻。ドンで飛ばしても、動きが飛ばないように
+
     private void DrawChara(SpriteBatch sb, float f, double now)
     {
-        var set = Info.Chara; CharaAnim? a = null; double sec = 0; bool loop = true;
-        if (f >= CharaAt)
+        var set = Info.Chara; CharaAnim? a = null; double sec = 0; bool loop = true; if (_charaFrom < 0) _charaFrom = now;
+        if (Info.Ai != null) { a = set.Get("result/clear"); sec = now - _charaFrom; }        // AIバトル演奏では、黒から晴れるときから、勝っても負けても、クリア失敗でも、よろこぶ (動画から)
+        else if (f >= CharaAt)
         {
             sec = (f - CharaAt) / 60.0;
             if (Info.Cleared) a = set.Get("result/clear");
@@ -174,7 +177,7 @@ public sealed class ResultPlayer : IDisposable
             else if (set.Get("result/failure_in") is { } fall && sec < fall.Duration) { a = fall; loop = false; }
             else if (set.Get("result/failure_loop") is { } down) { a = down; sec -= set.Get("result/failure_in")?.Duration ?? 0; }
         }
-        if (a == null) { a = set.Get("normal"); sec = f / 60.0; }
+        if (a == null) { a = set.Get("normal"); sec = Math.Floor(f) % Math.Min(EntryScene.NormalFrames, a?.Count ?? 1) / 60.0 + 1e-4; }        // エントリーと同じで、はじめの 26 コマだけをくり返す
         a?.Draw(sb, new Vector2(_right ? 1922 - CharaPos.X - CharaW * CharaScale : CharaPos.X, CharaPos.Y), sec, loop, 1, CharaScale, _right);
     }
 

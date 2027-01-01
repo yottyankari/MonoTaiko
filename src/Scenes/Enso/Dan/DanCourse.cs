@@ -29,7 +29,7 @@ public sealed class DanCourse
     {
         string dir = Path.GetDirectoryName(file)!; var d = new DanCourse { File = file };
         using var doc = JsonDocument.Parse(SongLibrary.ReadText(file), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); var r = doc.RootElement;
-        d.Title = r.TryGetProperty("title", out var t) ? t.GetString() ?? "" : ""; d.Plate = Int(r, "danIndex", 0);
+        d.Title = r.TryGetProperty("title", out var t) ? t.GetString() ?? "" : ""; d.Plate = Int(r, "danIndex", 0); if (d.Plate == 19) d.Plate = 20;        // 19 は欠番なので、外伝にする
         foreach (var s in r.GetProperty("danSongs").EnumerateArray())
             d.Songs.Add(new Song(Path.Combine(dir, s.GetProperty("path").GetString() ?? ""), Int(s, "difficulty", 3), s.TryGetProperty("genre", out var g) ? g.GetString() ?? "" : "", s.TryGetProperty("isHidden", out var h) && h.ValueKind == JsonValueKind.True));
         if (d.Songs.Count == 0) throw new InvalidDataException("曲がありません");

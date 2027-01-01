@@ -20,14 +20,14 @@ public sealed class ResultSounds : IDisposable
     /// <param name="last">最後の曲か (「まだ遊べる」は言わない)。</param>
     public ResultSounds(List<ResultInfo> infos, Random random, bool last)
     {
-        _stillPlay = !last && infos.TrueForAll(i => !i.Cleared);         // 2 人のときは、両方が失敗したときだけ
+        _stillPlay = !last && infos.TrueForAll(i => !i.Cleared && i.Ai == null);         // 2 人のときは、両方が失敗したときだけ。AIバトル演奏では言わない
         Add(ResultPlayer.ShowSound, "dong.ogg", "Taiko", "0");      // 点数・良可不可・ゲージが、いっぺんに出るとき
         foreach (var i in infos)
         {
             if (i.Gain > 0) Add(ResultPlayer.BestSound, $"best{i.Side + 1}p.wav");      // ベスト更新の文字が出るとき (仮)
             if (ScoreRankView.RankOf(i.Score) >= 0) Add(ResultPlayer.RankSound, "ScoreRank.ogg");
             if (i.Crown >= 0) Add(ResultPlayer.CrownSound, i.Crown switch { 0 => "Crown_Clear.ogg", 1 => "Crown_fullcombo.ogg", _ => "Crown_donda_fullcombo.ogg" });
-            if (!i.Cleared) { Add(ResultPlayer.React, $"Sad_{i.Side + 1}P.ogg"); continue; }        // クリア失敗
+            if (!i.Cleared) { if (i.Ai == null) Add(ResultPlayer.React, $"Sad_{i.Side + 1}P.ogg"); continue; }        // クリア失敗。AIバトル演奏では、がっかりしない
             Add(ResultPlayer.React, "Cheers.ogg");
             Add(ResultPlayer.React, $"Glad_{i.Side * 3 + random.Next(3) + 1}.wav");       // 1〜3 = 1P、4〜6 = 2P。3 つのうちどれかは、くじ (仮)
         }

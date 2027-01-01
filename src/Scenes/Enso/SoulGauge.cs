@@ -20,6 +20,8 @@ public sealed class SoulGauge
     private readonly DanRun? _dan; private double _fine;
     public bool Full => Points >= Max;
 
+    /// <summary>AIバトル演奏の画面か。</summary>
+    public bool InAi;
     /// <param name="level">★の数。</param>
     /// <param name="combo">この譜面の、音符 (ドン・カッ) の数。</param>
     public SoulGauge(int course, int level, int combo, bool is2P, bool lower, DanRun? dan = null)
@@ -56,7 +58,7 @@ public sealed class SoulGauge
     private const float LineAlpha = 0.28f;                                         // 区切る線の濃さ
     // クリア中の黄色い光: 30 コマ (0.5 秒) に 1 回、このコマごとの濃さで光る。参考の連番 (60fps) から測ったもの
     private static readonly float[] Glow = { 0, 0.24f, 0.52f, 0.8f, 1, 0.85f, 0.61f, 0.42f, 0.21f, 0 }; private const double GlowFrames = 30;
-    private const float ClearTextX = 37.5f, ClearTextY = 29, ClearTextY2P = 32, ClearTextSize = 24.7f, ClearTextOutline = 4;      // 「クリア」の中心: クリア台の左端・土台の上端から
+    private const float ClearTextX = 37.5f, ClearTextY = 29, ClearTextY2P = 32, ClearTextAiUp = 3.5f /* AIバトル演奏の画面では、少し高い (動画と、ユーザーの画像から) */, ClearTextSize = 24.7f, ClearTextOutline = 4;      // 「クリア」の中心: クリア台の左端・土台の上端から
     private static readonly Color ClearTextDark = new(0x80, 0x7F, 0x7E);
     private const double SoulBlinkSec = 0.6; private const float FlameScale = 1; private const double FlameFps = 15;       // 仮
     /// <summary>魂の中心 (1P)。飛んできた音符も、ここに着く。</summary>
@@ -65,7 +67,7 @@ public sealed class SoulGauge
     public static Vector2 SoulOf(bool is2P) => is2P ? new Vector2(Soul.X, Gfx.H - Soul.Y) : Soul;
 
     /// <summary>リザルト用: 同じ点数の、上下が反対でないゲージ。</summary>
-    public SoulGauge Upright() { var g = (SoulGauge)MemberwiseClone(); g._lower = false; return g; }
+    public SoulGauge Upright() { var g = (SoulGauge)MemberwiseClone(); g._lower = false; g.InAi = false; return g; }
     /// <summary>土台の左上。</summary>
     public static readonly Vector2 Origin = new(X, Y);
     /// <summary>リザルト用: filled = たまっているか、full = 虹の濃さ、soulAt = 魂の場所。</summary>
@@ -102,7 +104,7 @@ public sealed class SoulGauge
     private void DrawClearText(GameContext ctx, int stage, float top)
     {
         var sb = ctx.Sb; var font = ctx.Fonts.Get(FontRole.Main, ClearTextSize); var size = TextDraw.MeasureSpaced(font, "クリア", FontRole.Main);
-        var at = new Vector2(X + CellX + stage * CellW + ClearTextX, top + (_lower ? H - ClearTextY2P : ClearTextY));
+        var at = new Vector2(X + CellX + stage * CellW + ClearTextX, top + (_lower ? H - ClearTextY2P : ClearTextY) - (InAi ? ClearTextAiUp : 0));
         TextDraw.OutlinedSpaced(sb, font, FontRole.Main, "クリア", at - size / 2, Cleared ? Color.White : ClearTextDark, Color.Black, ClearTextOutline);
 
     }

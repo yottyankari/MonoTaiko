@@ -288,7 +288,7 @@ GitHub の [Issues](https://github.com/yottyankari/MonoTaiko/issues) で教え�
 
 - 何をしたら、どうなったか (できれば、画面の画像も)
 - 起きた画面 (タイトル・選曲・演奏・リザルトなど)
-- MonoTaiko のバージョン (例: v1.2.0) と、Windows のバージョン
+- MonoTaiko のバージョン (例: v1.2.1) と、Windows のバージョン
 
 曲の音源や、本名・メールアドレスなどの個人情報は、載せないでください。
 

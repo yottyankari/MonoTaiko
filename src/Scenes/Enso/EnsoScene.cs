@@ -25,8 +25,8 @@ public sealed partial class EnsoScene : IScene
     private readonly EnsoAssets _assets; private readonly List<EnsoLane> _lanes = new(); private readonly List<int> _sides = new();
     private readonly EnsoBackground? _bg; private readonly DanRun? _dan;       // _dan: 段位道場 (ふつうの演奏は null)。背景は、段位道場のものになる
     private readonly List<NamePlate> _plates = new(); private readonly SongHeader _header; private SongPlayer _song; private readonly IScene _back; private readonly Action _onBack; private readonly Action? _onQuit;
-    private const float Cents2P = -20;               // 2 人のときの、2P の打音の高さ (セント。100 = 半音)
-    private readonly (float[]? Dong, float[]? Ka)[] _tone = new (float[]?, float[]?)[2];       // 打音 [左右の人]。2 人のとき、2P が「太鼓」なら、Cents2P だけ低い
+    private const float Cents2P = -20;               // 2P の打音の高さ (セント。100 = 半音)
+    private readonly (float[]? Dong, float[]? Ka)[] _tone = new (float[]?, float[]?)[2];       // 打音 [左右の人]。2P の太鼓で遊ぶ人が「太鼓」なら、Cents2P だけ低い (1 人でも。AIバトル演奏で 1P に移った人も)
     private float[]? HitSound(bool don, bool side2) => don ? _tone[side2 ? 1 : 0].Dong : _tone[side2 ? 1 : 0].Ka;
     private static PlayOptions Options(int side) => DevOpt[side] ?? PlayerSession.Options[side];
     private static readonly PlayOptions?[] DevOpt = { PlayOptions.Dev(0), PlayOptions.Dev(1) };
@@ -97,7 +97,8 @@ public sealed partial class EnsoScene : IScene
         _sounds = new EnsoSounds(_sides.ToArray(), most);
         EnsoDev.KeyTest(); EnsoDev.KeyAt();
         if (!DevPlayed && dan == null && replay == null) foreach (int s in _sides) if (DevAuto || !_lanes[_sides.IndexOf(s)].IsAuto) RecentSongs.Add(_borrowed ? 0 : CardNo(s), tja);       // 始めた曲は、とちゅうでやめても入れる
-        if (_lanes.Count == 2 && Options(1).Tone == 0) { float rate = MathF.Pow(2, Cents2P / 1200); _tone[1] = (Sfx.Repitch(_tone[1].Dong, rate), Sfx.Repitch(_tone[1].Ka, rate)); }
+        int low = PadKeys.Swap ? 0 : 1;
+        if ((PadKeys.Swap || _sides.Contains(1)) && Options(low).Tone == 0) { float rate = MathF.Pow(2, Cents2P / 1200); _tone[low] = (Sfx.Repitch(_tone[low].Dong, rate), Sfx.Repitch(_tone[low].Ka, rate)); if (Log) Console.WriteLine($"[tone] {low + 1}P の打音を {Cents2P} セント"); }
         if (_lan != null) _lanes[0].Pressed = (don, left, t) => _lan.SendPlay((byte)((don ? 1 : 3) + (left ? 0 : 1)), t);       // 自分が叩いた分を、相手に送る
         StartRecording(pair);
         _keys = new KeyWatcher(Array.FindAll(PlayKeys, k => replay != null ? false : _lan != null ? DevAuto || !_lanes[0].IsAuto : _sides.IndexOf(Array.IndexOf(PlayKeys, k) / 4) is >= 0 and var at && (DevAuto || !_lanes[at].IsAuto)), k => { int p = Array.IndexOf(PlayKeys, k); Sfx.PlayAt(HitSound(p % 4 < 2, p >= 4 && _lan == null), 0, _seVol); });        // 打音は、判定を待たずに、すぐ鳴らす
@@ -179,6 +180,7 @@ public sealed partial class EnsoScene : IScene
     {
         // どんメダルは、プレイの最後の曲 (3 曲設定なら 3 曲目) でだけ、いつも 5 枚。最後の曲がない LAN 対戦では、もらえない (仮)。称号は、.tja に書いてあって、はじめて取ったときだけ。演奏スキップと自動演奏では、もらえない (仮)
         if (!DevPlayed && _skip is not { Used: true }) for (int i = 0; i < infos.Count; i++) if (!infos[i].Auto || DevAuto) infos[i] = infos[i] with { Reward = Rewards.Award(_sides[i], _tja, _courses[_sides[i]] ?? 0, infos[i].Crown, !_borrowed && _ai == null, _songNo >= _songs) };
+        if (DevPlayed && infos[0].Ai is { } dev && int.TryParse(Environment.GetEnvironmentVariable("MT_AITOTAL"), out int dt)) dev.Total = dt;        // 開発用: 勝利数の板を出す (記録はしない)
         if (!DevPlayed && infos[0].Ai is { Ghost: false } ai) ai.Total = AiRecords.Put(CardNo(_sides[0]), _tja, _courses[_sides[0]] ?? 0, ai);        // 演奏スキップなら、全部の区間が負け
         if (DevPlayed || _skip is { Used: true }) return;            // 演奏スキップで終わったら、記録しない
         for (int i = 0; i < _lanes.Count; i++) if (!infos[i].Auto || DevAuto) BestScores.Put(_borrowed ? 0 : CardNo(_sides[i]), _tja, _courses[_sides[i]] ?? 0, infos[i].Score, infos[i].Crown + 1);
@@ -374,7 +376,7 @@ public sealed partial class EnsoScene : IScene
         var sb = ctx.Sb; double now = Clock(), t = _songT + _offset; _drawing = ctx;
         Gfx.Begin(sb);
         sb.Draw(Gfx.Pixel, new Rectangle(0, 0, Gfx.W, Gfx.H), new Color(90, 90, 90));       // 背景の素材がないとき
-        _bg?.Draw(sb, now); _bg?.DrawDancers(sb); if (_ai != null) _aiView!.DrawBack(sb, _ai, _lanes[0].Chara, _aiLane!.Chara, now, _retry ? 9 : now - _openAt, _aiEndAt >= 0 ? now - _aiEndAt : -1); if (_dan != null) { _dan.View.DrawBack(sb, now); _dan.View.DrawInfo(ctx, _dan, now); }       // スプラッシュは、踊り子と下の帯より前 (連番から)
+        _bg?.Draw(sb, now); _bg?.DrawDancers(sb); if (_ai != null) _aiView!.DrawBack(sb, _ai, _lanes[0].Chara, _aiLane!.Chara, now, _retry ? 9 : now - _openAt, _aiEndAt >= 0 ? AiView.OverTime(now - _aiEndAt) : -1); if (_dan != null) { _dan.View.DrawBack(sb, now); _dan.View.DrawInfo(ctx, _dan, now); }       // スプラッシュは、踊り子と下の帯より前 (連番から)
         double real = now; if (_froze >= 0) now = _froze;
         foreach (var l in _lanes) l.DrawBehind(sb, splash: _lanes.Count == 1 && _dan == null && _ai == null, now);       // スプラッシュ: 2 人プレイは、下もレーンなので出さない (仮)
         foreach (var l in _lanes) l.Draw(ctx, t, now); if (_ai != null) { _aiLane!.Draw(ctx, t, now); _aiView!.DrawFront(sb, _ai, t, now); _lanes[0].DrawRank(sb, now); }
@@ -383,8 +385,9 @@ public sealed partial class EnsoScene : IScene
         if (_lyric != null && Settings.Current.ShowLyrics) { Gfx.Begin(sb); _lyric.Draw(ctx, _songT, x => _lyricLane!.Playing(x + _offset)); sb.End(); }       // 飛んでいく音符より前
         _kusudama?.Draw(sb, now);
         Gfx.Begin(sb);
+        if (_ai != null && _aiEndAt >= 0 && now >= _aiEndAt && !_ai.Result.Won && _aiCombo == EndingView.Kind.None) _aiView!.DrawLoseDim(sb, AiView.OverTime(now - _aiEndAt));
         if (_dan == null || DanView.ShowHeader(_dan, now)) { if (_ai != null) _header.Draw(sb, now, -19, 920); else _header.Draw(sb, now); }       // AIバトル演奏は右下 (動画から)             // 曲名は、飛んでいく音符より前
-        if (_ai != null && _aiEndAt >= 0) { if (_aiCombo == EndingView.Kind.None) _aiView!.DrawEnding(sb, _ai.Result.Won, now - _aiEndAt, now); if (_aiCombo != EndingView.Kind.None) _aiView!.DrawCombo(sb, _aiCombo == EndingView.Kind.Donderful, now - _aiComboAt, now); }
+        if (_ai != null && _aiEndAt >= 0) { if (_aiCombo == EndingView.Kind.None) _aiView!.DrawEnding(sb, _ai.Result.Won, AiView.OverTime(now - _aiEndAt), now); if (_aiCombo != EndingView.Kind.None) _aiView!.DrawCombo(sb, _aiCombo == EndingView.Kind.Donderful, now - _aiComboAt, now); }
         now = real; _skip?.Draw(sb, now);
         if (_fadeAt >= 0) Gfx.FillBlack(sb, (float)((now - _fadeAt) / FadeOut));
         if (_dan != null) { _dan.Movie?.Draw(sb, now); _dan.NextMovie?.Draw(sb, now); _dan.Extra?.Draw(sb, now); _dan.NextExtra?.Draw(sb, now); if (_dan.Index == 0 && _dan.Movie == null && now - _danFrom < DanInSec) Gfx.FillBlack(sb, _danFrom < 0 ? 1 : (float)(1 - (now - _danFrom) / DanInSec)); }

@@ -39,10 +39,10 @@ public static class PlayerSession
         PadKeys.Swap = false; (Sides[0], Sides[1]) = (Sides[1], Sides[0]); (Options[0], Options[1]) = (Options[1], Options[0]); (LastCourse[0], LastCourse[1]) = (LastCourse[1], LastCourse[0]);
         return side < 0 ? side : 1 - side;
     }
-    /// <summary>AIどんの調子 (1 わるい 〜 5 いい)。1 曲ごとに変わる。</summary>
+    /// <summary>AIどんの調子 (1 わるい 〜 5 いい)。曲を選ぶたびに、くじで決まる。勝ち負けとは関係ない (動画で、勝っても メチャワル → メチャヨイ → ワルイ と変わっていた)。</summary>
     public static int AiCondition = 3;
-    /// <summary>調子を、くじで決める (仮: まんなかが出やすい)。</summary>
-    public static void RollAiCondition() => AiCondition = int.TryParse(Environment.GetEnvironmentVariable("MT_AICOND"), out int c) ? c : new[] { 1, 2, 2, 3, 3, 3, 4, 4, 5 }[Random.Shared.Next(9)];
+    /// <summary>調子のくじを引く (出やすさは仮: フツーが多く、メチャワルとメチャヨイは少ない)。</summary>
+    public static void RollAiCondition() { AiCondition = int.TryParse(Environment.GetEnvironmentVariable("MT_AICOND"), out int c) ? c : new[] { 1, 2, 2, 3, 3, 3, 4, 4, 5 }[Random.Shared.Next(9)]; Console.WriteLine($"[ai] 調子 {AiCondition}"); }
 }
 
 /// <summary>

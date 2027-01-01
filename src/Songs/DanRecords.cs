@@ -31,7 +31,7 @@ public sealed class DanRecords
     }
 
     public DanRecord? Get(DanCourse c) => _all != null && BestScores.Key(c.File) is { } k && _all.TryGetValue(k, out var r) ? r : null;
-    /// <summary>これまでに合格した、いちばん上の段位と、その合格の印 (なければ -1)。創作と外伝は、数えない。</summary>
+    /// <summary>これまでに合格した、いちばん上の段位と、その合格の印 (なければ -1)。外伝は、数えない。</summary>
     public (int Plate, int Mark) Best() { var b = (Plate: -1, Mark: 0); if (_all != null) foreach (var r in _all.Values) if (r is { Mark: > 0, Plate: >= 0 and < 19 } && (r.Plate, r.Mark).CompareTo(b) > 0) b = (r.Plate, r.Mark); return b; }
     public int Highest() => Best().Plate;
 

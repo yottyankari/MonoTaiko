@@ -91,7 +91,7 @@ public sealed class LanMatch : IDisposable
         foreach (var f in SongLibrary.LoadFolders())
         {
             var lf = new LanFolder { Title = f.Title, Genre = f.Genre, Desc = f.Explanation };
-            foreach (var s in SongLibrary.FolderSongs(f.Dir)) try { string h = FileHash(s.File); by.TryAdd(h, s); lf.Songs.Add(new LanSong { H = h, T = s.Title, S = s.Sub, L = s.Levels, B = s.Branch }); } catch (IOException) { }
+            foreach (var s in SongLibrary.FolderSongs(f.Dir)) try { string h = FileHash(s.File); by.TryAdd(h, s); lf.Songs.Add(new LanSong { H = h, T = s.Title, S = s.Sub.Replace("\n", "\\n"), L = s.Levels, B = s.Branch }); } catch (IOException) { }
             if (lf.Songs.Count > 0) list.Add(lf);
         }
         _byHash = by; Console.WriteLine($"[lan] 曲の一覧 {by.Count} 曲 {(Env.Now - t) * 1000:0}ms"); return list;
@@ -108,7 +108,7 @@ public sealed class LanMatch : IDisposable
     private static List<LanFolder> Tidy(List<LanFolder> all) => all.Where(f => f?.Songs != null).Select(f => new LanFolder
     {
         Title = Clean(f.Title, 100), Genre = Clean(f.Genre, 100), Desc = string.Join("\n", (f.Desc ?? "").Split('\n').Take(3).Select(x => Clean(x, 100))),
-        Songs = f.Songs.Where(s => s != null && IsHash(s.H) && s.L is { Length: 5 }).Select(s => new LanSong { H = s.H, T = Clean(s.T, 200), S = Clean(s.S, 200), L = s.L.Select(v => Math.Clamp(v, 0, 99)).ToArray(), B = s.B is { Length: 5 } ? s.B : new bool[5] }).ToList(),
+        Songs = f.Songs.Where(s => s != null && IsHash(s.H) && s.L is { Length: 5 }).Select(s => new LanSong { H = s.H, T = Clean(s.T, 200), S = Clean(s.S, 200).Replace("\\n", "\n"), L = s.L.Select(v => Math.Clamp(v, 0, 99)).ToArray(), B = s.B is { Length: 5 } ? s.B : new bool[5] }).ToList(),
     }).ToList();
     /// <summary>ホストの曲のあとに、ゲストだけが持っている曲を、同じ名前 (なければ、同じ色のジャンル) のフォルダに足す。</summary>
     private static List<LanFolder> Merge(List<LanFolder> host, List<LanFolder> guest)

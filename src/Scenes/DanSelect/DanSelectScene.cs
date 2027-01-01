@@ -32,7 +32,7 @@ public sealed class DanSelectScene : IScene
 
     private const float PlateX = 177, PlateY = 16, PlatePitch = 68, Selected = 20;
     private const int TimerRed = 9; private static readonly int TimerSec = int.TryParse(Environment.GetEnvironmentVariable("MT_TIMER"), out int ts) ? ts : 100;       // MT_TIMER は開発用
-    private static readonly string[] Names = { "五級", "四級", "三級", "二級", "一級", "初段", "二段", "三段", "四段", "五段", "六段", "七段", "八段", "九段", "十段", "玄人", "名人", "超人", "達人", "創作", "外伝" };
+    private static readonly string[] Names = { "五級", "四級", "三級", "二級", "一級", "初段", "二段", "三段", "四段", "五段", "六段", "七段", "八段", "九段", "十段", "玄人", "名人", "超人", "達人", "", "外伝" };
     private static int Folder(int p) => p switch { < 5 => 0, < 10 => 2, < 15 => 3, < 18 => 4, 18 => 5, _ => 6 };
     private static int _last = -1;          // 前にえらんでいた段位 (ゲームを閉じるまで)
 
@@ -67,7 +67,7 @@ public sealed class DanSelectScene : IScene
         for (int p = 0; p < Names.Length; p++)
         {
             var c = found.Find(x => x.Plate == p); if (found.Count(x => x.Plate == p) > 1) Console.WriteLine($"[dan] {Names[p]} が 2 つ以上あります (1 つめを使う)");
-            if (c == null && p == 19) continue;                                  // 創作は、あるときだけ
+            if (p == 19) continue;                                               // 19 は欠番
             _slots.Add(new Slot(p, c == null ? null : new DanBoard(c, _pool)));       // ないものは、暗い札だけ
         }
         if (Environment.GetEnvironmentVariable("MT_DANSELECT") is { } dev && Array.IndexOf(Names, dev) is var di and >= 0) _last = di;       // 開発用: はじめにえらんでいる段位
@@ -260,23 +260,24 @@ public sealed class DanSelectScene : IScene
     }
 
     private static readonly Vector2[] CharPos = { new(455, 254), new(1420, 254), new(455, 764), new(1420, 765) };       // 段・位・道・場
+    private static readonly string[] DoorText = { "door/text_dan", "door/text_i", "door/text_dou", "door/text_jou" };
     // 字が着いた瞬間から 3 コマ、襖が上下に揺れる。着いた字だけ、襖とは別に揺れる (px)
     private static readonly float[] DoorShake = { 10, -10, 6 }; private static readonly float[][] CharShake = { new float[] { 10, 0, 0 }, new float[] { 10, 0, 0 }, new float[] { 0, 10, -10 }, new float[] { 0, -10, 10 } };
     private static int ShakeFrame(double t, int i) { double f = (t - CharAt - CharStep * i - CharSec) * 60 + 0.01; return f >= 0 && f < 3 ? (int)f : -1; }
     private void DrawDoor(SpriteBatch sb, double t)
     {
-        if (_art["door"] is not { } d) return;
+        if (_art["door/door"] is not { } d) return;
         float a = (float)Math.Clamp(t / DoorIn, 0, 1), x = 0; if (a < 1) Gfx.FillBlack(sb, 1);
         double f = (t - DoorOut) * 60; if (f > 0) x = f < 5 ? -16.4f * (float)f : -82 + 80.5f * (float)(f - 5);       // いちど内側へ寄ってから、開く
         float y = 0; for (int i = 0; i < 4; i++) if (ShakeFrame(t, i) is >= 0 and var k) y = DoorShake[k];
         if (y != 0) Gfx.FillBlack(sb, 1);       // ずれて空いたところは、黒
-        var c = new Color(0.5f * a, 0.5f * a, 0.5f * a, 1f); var src = new Rectangle(0, 0, 1200, 1080);       // 半分の明るさ
-        sb.Draw(d, new Vector2(960 - 1200 - x, y), src, c, 0, Vector2.Zero, 1, SpriteEffects.FlipHorizontally, 0); sb.Draw(d, new Vector2(960 + x, y), src, c);
+        var c = new Color(a, a, a, 1f);
+        sb.Draw(d, new Vector2(960 - d.Width - x, y), null, c, 0, Vector2.Zero, 1, SpriteEffects.FlipHorizontally, 0); sb.Draw(d, new Vector2(960 + x, y), c);
         float outA = f > 0 ? 1 - (float)Math.Clamp((t - DoorOut) / TextOutSec, 0, 1) : 1;
         for (int i = 0; i < 4 && outA > 0; i++)
         {
-            float p = (float)Math.Clamp((t - CharAt - CharStep * i) / CharSec, 0, 1); if (p <= 0) continue;
-            sb.Draw(d, CharPos[i] + new Vector2(i % 2 == 0 ? -x : x, ShakeFrame(t, i) is >= 0 and var k ? CharShake[i][k] : 0), new Rectangle(1200 + 400 * (i % 2), 400 * (i / 2), 400, 400), Color.White * (p * outA), 0, new Vector2(200), 1.8f - 0.8f * p, SpriteEffects.None, 0);
+            float p = (float)Math.Clamp((t - CharAt - CharStep * i) / CharSec, 0, 1); if (p <= 0 || _art[DoorText[i]] is not { } ch) continue;
+            sb.Draw(ch, CharPos[i] + new Vector2(i % 2 == 0 ? -x : x, ShakeFrame(t, i) is >= 0 and var k ? CharShake[i][k] : 0), null, Color.White * (p * outA), 0, new Vector2(ch.Width / 2f, ch.Height / 2f), 1.8f - 0.8f * p, SpriteEffects.None, 0);
         }
     }
 

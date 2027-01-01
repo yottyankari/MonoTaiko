@@ -12,7 +12,7 @@ public sealed class AiSelectView : IDisposable
     private static readonly string[] Names = { "メチャワル", "ワルイ", "フツー", "ヨイ", "メチャヨイ" };
     private readonly Texture2D? _dome, _grad, _plate, _cond, _bar, _panel, _best, _bestUra; private readonly Texture2D?[] _fx = new Texture2D?[3], _num = new Texture2D?[10], _next = new Texture2D?[10], _crown = new Texture2D?[3];
     private readonly RenderTarget2D _name, _total, _rest; private readonly RenderTarget2D[] _mood = new RenderTarget2D[5];
-    private readonly CharaAnim _don, _sad, _wait; private double _decidedAt = -1, _vanishAt = -1; private readonly int _side; private AiRecords _rec = new(); private double _start = -1;       // はじめて描いたとき (どんちゃんと同じ)
+    private readonly CharaAnim _don, _sad, _roll, _wait; private double _decidedAt = -1, _vanishAt = -1; private readonly int _side; private AiRecords _rec = new(); private double _start = -1;       // はじめて描いたとき (どんちゃんと同じ)
     private const double LoadWait = 2;       // AIどんを読み終わるのを、いちばん長く待つ秒数 (まだ画面は出ていない)
 
     public readonly AiStart Start; public readonly AiLoading.Art LoadingArt;
@@ -21,6 +21,7 @@ public sealed class AiSelectView : IDisposable
     {
         // AIどんは、いちばん先に読みはじめる (ほかの絵を読んでいる間に、読み終わる)。あとから読むと、どんちゃんより遅れて出る
         _don = new CharaAnim(ctx.Gd, Path.Combine(CharaFolder.Get(CharaFolder.AiDon), "songselect", "select_loop"));
+        _roll = new CharaAnim(ctx.Gd, Path.Combine(CharaFolder.Get(CharaFolder.AiDon), "result", "rolling_loop"));
         _sad = new CharaAnim(ctx.Gd, Path.Combine(CharaFolder.Get(CharaFolder.AiDon), "result", "failure_loop"));
         Texture2D? T(string n) { string p = Path.Combine(Env.Default, "graphics", AiView.Dir, n + ".png"); return Skin.Exists(p) ? Gfx.LoadTexture(ctx.Gd, p) : null; }
         _side = PlayerSession.Sides[0] == null && PlayerSession.Sides[1] != null ? 1 : 0;
@@ -32,7 +33,7 @@ public sealed class AiSelectView : IDisposable
         _total = AiView.Text(ctx, "合計勝利数", 21, 3, Color.White, teal); _rest = AiView.Text(ctx, "次のごほうびまでの勝利数", 21, 3, Color.White, teal);
         for (int i = 0; i < 5; i++) _mood[i] = AiView.Text(ctx, Names[i], 31, 0, new Color(96, 255, 232), Color.Black);
         _wait = new CharaAnim(ctx.Gd, Path.Combine(CharaFolder.Get(CharaFolder.AiDon), "songselect", "select_wait")); Start = new AiStart(ctx); LoadingArt = new AiLoading.Art(ctx);
-        (PlayerSession.AiCondition <= 2 && _sad.Count > 0 ? _sad : _don).Finish(LoadWait);
+        Loop(PlayerSession.AiCondition).Finish(LoadWait);
         Reload();
     }
 
@@ -66,12 +67,11 @@ public sealed class AiSelectView : IDisposable
     public void Draw(SpriteBatch sb, double now)
     {
         if (_start < 0) _start = now;
-        _don.Pump(); _sad.Pump(); _wait.Pump(); Start.Update(PlayerSession.Sides[_side]?.Chara ?? 0, _side == 1); float a = _vanishAt < 0 ? 1 : VanishAlpha(now - _vanishAt); int m = Math.Clamp(PlayerSession.AiCondition, 1, 5); bool flip = _side == 0;
-        // 調子が悪いと、足を広げてへたりこむ (ワルイ) / 横に倒れている (メチャワル)
+        _don.Pump(); _sad.Pump(); _roll.Pump(); _wait.Pump(); Start.Update(PlayerSession.Sides[_side]?.Chara ?? 0, _side == 1); float a = _vanishAt < 0 ? 1 : VanishAlpha(now - _vanishAt); int m = Math.Clamp(PlayerSession.AiCondition, 1, 5); bool flip = _side == 0;
+        // 調子が悪いと、ワルイは足を広げてへたりこみ、メチャワルは横に転がる
         // 決めたあとは、どの調子でも select_wait (メチャヨイのほかは仮)
         if (_decidedAt >= 0 && _wait.Count > 0) { if (a > 0) _wait.Draw(sb, new Vector2(flip ? 1703 - (CharaAnim.FrameW - 354) : 217 - 354, 925 - 524), now - _decidedAt, false, a, 1, flip); if (_vanishAt >= 0) DrawVanish(sb, flip ? 1703 : 217, now - _vanishAt); }
-        else if (m == 1 && _sad.Count > 0) _sad.DrawTurned(sb, new Vector2(flip ? 1721 : 199, 794), now - _start, flip ? 1.46f : -1.46f, !flip);
-        else (m == 2 && _sad.Count > 0 ? _sad : _don).Draw(sb, new Vector2((flip ? 1703 - (CharaAnim.FrameW - 354) : 217 - 354), 925 - 524), now - _start, true, 1, 1, flip);
+        else Loop(m).Draw(sb, new Vector2((flip ? 1703 - (CharaAnim.FrameW - 354) : 217 - 354), 925 - 524), now - _start, true, 1, 1, flip);
         if (_plate != null) { float x = Mx(1501, _plate.Width); sb.Draw(_plate, new Vector2(x, 914), null, Color.White); Mid(sb, _name, x + 201, 961); }
         if (_cond != null)
         {
@@ -97,10 +97,11 @@ public sealed class AiSelectView : IDisposable
     }
     private static void Mid(SpriteBatch sb, Texture2D? t, float x, float y) { if (t != null) sb.Draw(t, new Vector2(MathF.Round(x - t.Width / 2f), MathF.Round(y - t.Height / 2f)), Color.White); }
 
+    private CharaAnim Loop(int mood) => mood <= 1 && _roll.Count > 0 ? _roll : mood <= 2 && _sad.Count > 0 ? _sad : _don;
     public void Dispose()
     {
         foreach (var t in new[] { _dome, _grad, _plate, _cond, _bar, _panel, _best, _bestUra }) t?.Dispose();
         foreach (var a in new[] { _fx, _num, _next, _crown }) foreach (var t in a) t?.Dispose();
-        _name.Dispose(); _total.Dispose(); _rest.Dispose(); foreach (var t in _mood) t.Dispose(); _don.Dispose(); _sad.Dispose(); _wait.Dispose(); Start.Dispose(); LoadingArt.Dispose();
+        _name.Dispose(); _total.Dispose(); _rest.Dispose(); foreach (var t in _mood) t.Dispose(); _don.Dispose(); _sad.Dispose(); _roll.Dispose(); _wait.Dispose(); Start.Dispose(); LoadingArt.Dispose();
     }
 }

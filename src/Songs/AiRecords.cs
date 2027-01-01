@@ -28,7 +28,7 @@ public sealed class AiRecords
     /// <summary>勝ったら 1 勝を足し、区間の王冠は、これまでより良いものだけ残す。</summary>
     public static int Put(int card, string tja, int course, AiResult r)
     {
-        if (card <= 0 || KeyOf(tja, course) is not { } k || Load(card) is not { } a) return 0;
+        if (card <= 0 || KeyOf(tja, course) is not { } k || Load(card) is not { } a) return -1;
         if (r.Won) a.Wins++;
         var old = a.Crowns.GetValueOrDefault(k); var now = r.Crowns.Select(c => c + 1).ToArray();
         if (old != null && old.Length == now.Length) for (int i = 0; i < now.Length; i++) now[i] = Math.Max(now[i], old[i]);
@@ -40,7 +40,7 @@ public sealed class AiRecords
             File.Move(tmp, p, true);
         }
         catch (Exception e) { Console.WriteLine($"[ai] 保存できませんでした ({e.Message})"); }
-        return r.Won ? a.Wins : 0;
+        return a.Wins;
     }
 
     // ごほうびが出る合計の勝利数 (攻略 Wiki の表から)。ごほうびそのものは、まだない

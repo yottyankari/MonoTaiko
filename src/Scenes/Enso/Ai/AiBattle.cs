@@ -9,8 +9,8 @@ namespace MonoTaiko;
 public sealed record AiResult(bool[] Wins, int[] Crowns) 
 {
     public bool Won => Wins.Count(w => w) * 2 > Wins.Length;
-    /// <summary>この勝ちを足したあとの、合計の勝利数 (記録しないとき・負けたときは 0)。</summary>
-    public int Total { get; set; }
+    /// <summary>このバトルのあとの、合計の勝利数 (記録しないときは -1)。</summary>
+    public int Total { get; set; } = -1;
     /// <summary>ゴースト対戦か (記録には数えない)。Foe = 相手の名前、FoeChara = 相手のキャラの番号。</summary>
     public bool Ghost { get; init; } public string Foe { get; init; } = PlayerNames.Ai; public int FoeChara { get; init; } = CharaFolder.AiDon;
 }
@@ -25,7 +25,7 @@ public sealed class AiBattle
     public const int Limit = 9;                                // 陣地は、真ん中から、左右に 9 マス
     /// <summary>区間が終わってから、次の区間の動きにもどるまで / その区間の王冠が消えるまで (動画から)。</summary>
     public const double SectionSec = 3.05, CrownSec = 4.4;
-    public const double LoseSec = 3, WinSec = 2.45, ComboSec = 2.6;       // バトル終了 / バトル勝利 / そのあとのフルコンボ (動画から)
+    public const double LoseSec = 4.9, WinSec = 2.45, ComboSec = 2.6;       // バトル終了 / バトル勝利 / そのあとのフルコンボ (動画から)
 
     public sealed class Tally { public int Good, Ok, Bad, Rolls; }
     public readonly int Sections; public readonly double[] Ends; private readonly double _start;

@@ -89,7 +89,7 @@ public sealed class DiffSelect : IDisposable
     private static readonly Vector2 PanelPos = new(324, 48), BackPos = new(376, 398), OptionPos = new(508, 398), Card0 = new(645, 403);
     private const float CardPitch = 215f, CardW = 200f, CardH = 360f, BalloonY = 313f, BalloonSplit = 40f;      // BalloonSplit: 2 人が同じ所にいるときの、吹き出しの左右のずれ
     private const float TitleCy = 193f, SubCy = 251f, NameDy = 224f;
-    private const int TitleSize = 58, SubSize = 34, NameSize = 33, TitleMaxW = 1080;
+    private const int TitleSize = 55, SubSize = 34, Sub2Size = 20, Sub2Pitch = 30, NameSize = 33, TitleMaxW = 1080;
     private static readonly Vector2 IconCenter = new(100, 129);              // 札の中の、鬼の絵のまん中
     private const float SymbolCx = 200f, SymbolTop = 172f, SymbolSrcTop = 62f, SymbolAlpha = 0.6f;
     private const float MarkX = 22, MarkY = 22, MarkStep = 38;                // 札の左上から、王冠の左上。ランクは、MarkStep だけ内側
@@ -189,6 +189,7 @@ public sealed class DiffSelect : IDisposable
     }
     private static void Line(SpriteBatch sb, GameContext ctx, string s, int size, float cx, float cy, float edge, Color fill, Color outline)
     {
+        if (s.Contains('\n')) { var l = s.Split('\n'); for (int i = 0; i < l.Length; i++) Line(sb, ctx, l[i], Sub2Size, cx, cy - 3 + Sub2Pitch * (i - (l.Length - 1) / 2f), 3f, fill, outline); return; }      // サブタイトルが 2 行: 小さくして、上下に分ける
         var f = ctx.Fonts.Get(FontRole.Main, size); var m = TextDraw.MeasureSpaced(f, s, FontRole.Main);
         int size0 = size;
         while (m.X > TitleMaxW && size > 16) { size -= 2; f = ctx.Fonts.Get(FontRole.Main, size); m = TextDraw.MeasureSpaced(f, s, FontRole.Main); }

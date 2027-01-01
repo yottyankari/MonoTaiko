@@ -135,14 +135,6 @@ public sealed class CharaAnim : IDisposable
         _shown = true; Console.WriteLine($"[Chara] 出た {Env.Now:0.000} 秒 (描こうとしてから {(Env.Now - _askedAt) * 1000:0}ms) {Path.GetRelativePath(Env.Default, Folder)}");
     }
 
-    /// <summary>体の真ん中を center に合わせて、回して描く (turn はラジアン)。</summary>
-    public void DrawTurned(SpriteBatch sb, Vector2 center, double seconds, float turn, bool flip)
-    {
-        if (Count == 0 || _tex[(int)(seconds * Fps) % Count] is not { } t) return;
-        var body = new Vector2(367, 377) - _off[(int)(seconds * Fps) % Count].ToVector2(); if (flip) body.X = t.Width - body.X;
-        sb.Draw(t, center, null, Color.White, turn, body, 1, flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
-    }
-
     /// <summary>色をぬいた (白黒の) 画像。透明さは、そのまま。</summary>
     private Texture2D MakeGray(Texture2D src)
     {

@@ -157,7 +157,7 @@ public sealed class EnsoLane
         foreach (var n in chart.Notes) _lastNote = Math.Max(_lastNote, n.IsHit ? n.Time : n.End);
         _picked = new int[chart.Branches.Count]; Select();
         int count = chart.Notes.FindAll(n => n.IsHit && n.Branch is < 0 or 2).Count;       // 仮: 魂ゲージと点数は、達人譜面の音符の数で決める
-        Judge = new Judge(_hits, course) { Combo = DevCombo }; Gauge = new SoulGauge(course, chart.Level, count, side == 1, top > 276, dan);
+        Judge = new Judge(_hits, course) { Combo = DevCombo }; Gauge = new SoulGauge(course, chart.Level, count, side == 1, top > 276, dan) { InAi = ai != null };
         _chara = new EnsoChara(chara, chart, top > 276, Gauge, training ? () => null : dan == null ? null : () => !dan.SongOver ? null : dan.Final && dan.Verdict(Gauge.Fine) == 0);       // 段位道場: 次の曲があるあいだは、失敗にしない
         Score = new ScoreView(count, side, top > 276); _best = new BestView(best, top > 276); _scroll = new ComboScroll(side, top > 276);
         if (dan is { Index: > 0 }) { Judge.Combo = dan.Combo; Judge.MaxCombo = dan.MaxCombo; Score.Resume(dan.Score); }

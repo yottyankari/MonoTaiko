@@ -178,7 +178,7 @@ public static class SongLibrary
         catch { }
         if (tja.Length > 0) t = tja;       // 日本語表示: TITLEJA / SUBTITLEJA があれば、そちらを使う
         if (subja.Length > 0) sub = subja;
-        sub = sub.TrimStart('-', '+').Trim();          // 先頭の "--" は、表示しない
+        sub = sub.TrimStart('-', '+').Trim().Replace("\\n", "\n");          // 先頭の "--" は、表示しない。"\n" と書いてあるところは、改行 (サブタイトルが 2 行になる)
         return (new SongInfo(t, sub, lv, FindWave(Path.GetDirectoryName(f)!, wave), Math.Max(0, demo), f, branch, price, season), wave);
     }
 

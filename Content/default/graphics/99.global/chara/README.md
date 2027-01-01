@@ -74,10 +74,10 @@ Content/default/graphics/99.global/chara/
 | `songselect/select_wait` | 2 人プレイで、相手を待っている間 | する |
 | `songselect/select_start` | むずかしさが決まったとき (最後の絵で止まる) | しない |
 | `entry_ss_loop` | カードで入って、左右を選ぶ画面 | する |
-| `result/clear` | リザルト (クリア) | する |
+| `result/clear` | リザルト (クリア。AIバトル演奏では、自分のキャラはいつもこれ) | する |
 | `result/failure_in` / `result/failure_loop` | リザルト (クリア失敗) の、はじめ / そのあと | しない / する |
 | `dan_gold` | 段位道場の合格 | しない |
 
-`Kusudama/nobeat` は、AIバトル演奏の相手用に決めてある名前ですが、まだ使っていません。
+AIバトル演奏などのリザルトでは、相手のキャラが勝つと `Kusudama/nobeat` (なければ `result/clear`)、負けると `miss6` (なければ `result/failure_in` / `result/failure_loop`) を、くり返します。
 
 段位の着がえ (`dan-i`) は、`songselect/select_loop` だけを使います (なければ `normal`)。

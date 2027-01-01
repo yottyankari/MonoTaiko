@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace MonoTaiko;
 
 /// <summary>
-/// ネームプレートの左下の段位。段位道場で合格した、いちばん上の段位を出す (創作と外伝は出さない)。
+/// ネームプレートの左下の段位。段位道場で合格した、いちばん上の段位を出す (外伝は出さない)。
 /// 輪は合格の印 (白 = Silver・金 = Gold・虹 = Rainbow)、金合格は金の文字。文字の大きさと色は仮。
 /// </summary>
 public sealed class DanBadge : IDisposable

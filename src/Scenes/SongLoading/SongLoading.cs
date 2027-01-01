@@ -58,7 +58,7 @@ public sealed class SongLoading : ITransition
         _text = new RenderTarget2D(ctx.Gd, Gfx.W, 1000 - TextTop);
         ctx.Gd.SetRenderTarget(_text); ctx.Gd.Clear(Color.Transparent);
         Gfx.Begin(ctx.Sb);
-        Line(ctx, FontRole.Main, title, 68, 393, Color.White, 8f);
+        Line(ctx, FontRole.Main, title, 65, 393, Color.White, 8f);
         Line(ctx, FontRole.Main, sub, 40, 472, Color.Black, 0);
         if (_skip) Line(ctx, FontRole.Sub, "演奏スキップON", 30, 107, Color.Black, 0, cx: 350);        // 場所は、参考の画像から
         var hint = _last ? Array.Empty<string>() : PickHint(Path.Combine(Dir, "hint.txt"));        // 最後の曲の板と重なるので、ヒントは出さない (仮)
@@ -72,6 +72,7 @@ public sealed class SongLoading : ITransition
     internal static void Line(GameContext ctx, FontRole role, string s, int size, float cy, Color fill, float edge, Color? edgeColor = null, float cx = Gfx.W / 2f)
     {
         if (s.Length == 0) return;
+        if (s.Contains('\n')) { var l = s.Split('\n'); for (int i = 0; i < l.Length; i++) Line(ctx, role, l[i], size, cy + 56 * (i - (l.Length - 1) / 2f), fill, edge, edgeColor, cx); return; }      // サブタイトルが 2 行: 元の場所を中心に、上下に分ける (間隔は、参考の画面から)
         var f = ctx.Fonts.Get(role, size); var m = TextDraw.MeasureSpaced(f, s, role);
         int size0 = size;
         while (m.X > 1400 && size > 16) { size -= 2; f = ctx.Fonts.Get(role, size); m = TextDraw.MeasureSpaced(f, s, role); }
