@@ -116,7 +116,9 @@ public sealed class EnsoChara
     public void DrawKusudama(SpriteBatch sb, string name, int frame, Vector2 at, float scale, float alpha, bool flip) { if (_set.Get(name) is { } a) a.Draw(sb, at, (Math.Clamp(frame, 0, a.Count - 1) + 0.5) / CharaAnim.Fps, false, alpha, scale, flip); }
 
     /// <summary>ふだんの場所にいるときの濃さ (風船・くすだまで前に出ている間は 0)。</summary>
-    public float Alpha(double now) => Away ? 0 : _balloon == Balloon.None ? 1 : _outAt < 0 ? 0 : (float)Math.Clamp((now - _outAt - OutSec - HideSec) / InSec, 0, 1);
+    public float Alpha(double now) => Fade * (Away ? 0 : _balloon == Balloon.None ? 1 : _outAt < 0 ? 0 : (float)Math.Clamp((now - _outAt - OutSec - HideSec) / InSec, 0, 1));
+    /// <summary>濃さ (ゴースト対戦の相手は、すける)。</summary>
+    public float Fade = 1;
 
     /// <summary>ふだんの場所。レーンより後ろに描く。</summary>
     public void Draw(SpriteBatch sb, double now) => DrawIn(sb, now, new Vector2(X, _lower ? Y2P : Y), Scale, false);
@@ -124,7 +126,7 @@ public sealed class EnsoChara
     public void DrawAt(SpriteBatch sb, double now, Vector2 feet, float scale, bool flip) => DrawIn(sb, now, feet - new Vector2(flip ? CharaAnim.FrameW - 354 : 354, 524) * scale, scale, flip);
     /// <summary>決まった動きの、決まったコマを、好きな場所に描く (AIバトル演奏の、区間の終わり)。ないときは、ふだんの動き。</summary>
     public void DrawPose(SpriteBatch sb, double now, Vector2 feet, float scale, bool flip, string name, double frame)
-    { if (_set.Get(name) is { } a) Frame(sb, a, feet - new Vector2(flip ? CharaAnim.FrameW - 354 : 354, 524) * scale, frame, 1, scale, flip); else DrawAt(sb, now, feet, scale, flip); }
+    { if (_set.Get(name) is { } a) Frame(sb, a, feet - new Vector2(flip ? CharaAnim.FrameW - 354 : 354, 524) * scale, frame, Fade, scale, flip); else DrawAt(sb, now, feet, scale, flip); }
     private void DrawIn(SpriteBatch sb, double now, Vector2 at, float scale, bool flip)
     {
         float alpha = Alpha(now);

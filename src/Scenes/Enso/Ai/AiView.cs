@@ -21,7 +21,8 @@ public sealed class AiView : IDisposable
     }
     public Texture2D? Lane => T("enso/Lane"); public Texture2D? MiniBack => T("enso/MiniTaiko_Back"); public Texture2D? RollFan(int i) => T("enso/roll/Fan_" + i); public Texture2D? RollNumber(int i) => T("enso/roll/Number_" + i);
 
-    public AiView(GameContext ctx)
+    /// <param name="foe">相手の名前。</param>
+    public AiView(GameContext ctx, string foe)
     {
         _gd = ctx.Gd;
         foreach (var s in new[] { "enso/Lane", "enso/MiniTaiko_Back", "enso/AiDon_Plate", "enso/Score_Ai", "enso/Score_Player", "enso/Score_Label", "enso/Timer_Bar", "enso/Timer_Frame", "enso/floor/Back", "enso/floor/Back_Win", "enso/floor/Back_Lose", "enso/attack/Ai", "enso/attack/Player", "enso/effect/Star", "enso/effect/Rays", "enso/effect/Win_Ornament_Left", "enso/effect/Win_Ornament_Right", "enso/attack/Angry", "enso/attack/Angry_Light", "enso/attack/Landing",
@@ -31,7 +32,7 @@ public sealed class AiView : IDisposable
         for (int i = 0; i < 5; i++) RollFan(i);
         T("enso/attack/Player_Trail"); T("enso/attack/Ai_Trail");
         for (int i = 0; i < 6; i++) { T("enso/badge/Win_Spin_" + i); T("enso/badge/Lose_Spin_" + i); }
-        _plateName = Text(ctx, PlayerNames.Ai, PlayerNames.Fit(ctx, FontRole.Main, PlayerNames.Ai, 30, 250), 3.5f, Color.White, Color.Black);
+        _plateName = Text(ctx, foe, PlayerNames.Fit(ctx, FontRole.Main, foe, 30, 250), 3.5f, Color.White, Color.Black);
         // 「バトル終了」は、絵がないので、文字で描く (仮)
         var teal = new Color(70, 214, 206); _overBattle = Text(ctx, "バトル", 112, 10, teal, new Color(18, 104, 122)); _overEnd = Text(ctx, "終了", 210, 14, teal, new Color(18, 104, 122));
         for (int i = 0; i < 5; i++) _no[i] = Text(ctx, i + 1 + "区", 17, 0, Color.White, Color.Black);

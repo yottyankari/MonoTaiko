@@ -32,7 +32,9 @@ public sealed class PlayOptions
     public int RollNo = 2; public double RollRate => RollRates[Math.Clamp(RollNo, 0, RollRates.Length - 1)];
     /// <summary>特訓モード。1 人のときだけ (使っていない側の太鼓で、操作するので)。記録は残さず、曲数も進まない。</summary>
     public bool Training;
-    public void ResetSpecial() { Auto = Training = false; RollNo = 2; }
+    /// <summary>等速。BPM や #SCROLL が変わっても、音符と小節線が、ずっと同じ速さで流れる (はやさは、その上にかかる)。見た目だけなので、記録は残す (仮)。</summary>
+    public bool Even;
+    public void ResetSpecial() { Auto = Training = Even = false; RollNo = 2; }
     /// <summary>もとにもどす (音符位置調整と特殊演奏オプションは、そのまま)。</summary>
     public void Reset() { SpeedNo = Random = Tone = 0; Doron = Abekobe = NoVoice = Skip = false; }
     public PlayOptions Copy() => (PlayOptions)MemberwiseClone();
@@ -50,13 +52,23 @@ public sealed class PlayOptions
         SeNotes.Assign(c);
     }
 
-    /// <summary>開発用: MT_OPT="はやさの番号,ドロン,あべこべ,ランダム,ボイスなし,音色,演奏スキップ,オート,音符位置調整,特訓モード|2P の分" (例 "10,1,0,2,0,3|0,0,1,0,1,0")。なければ null。</summary>
+    /// <summary>等速: その譜面の音符の、まん中の速さ (中央値。仮) に、ぜんぶそろえる。左から来る音符 (負の #SCROLL) も、右から来る。</summary>
+    public static void MakeEven(Chart c)
+    {
+        var v = c.Notes.FindAll(n => n.IsHit).ConvertAll(n => n.Bpm * Math.Abs(n.Scroll)).FindAll(x => x > 0); if (v.Count == 0) return;
+        v.Sort(); double mid = v[v.Count / 2];
+        foreach (var n in c.Notes) { n.Bpm = n.EndBpm = mid; n.Scroll = n.EndScroll = 1; }
+        for (int i = 0; i < c.Bars.Count; i++) c.Bars[i] = c.Bars[i] with { Bpm = mid, Scroll = 1 };
+        if (Environment.GetEnvironmentVariable("MT_FRAMELOG") == "1") Console.WriteLine($"[even] 速さ {v[0]:0.#}〜{v[^1]:0.#} → {mid:0.#}");
+    }
+
+    /// <summary>開発用: MT_OPT="はやさの番号,ドロン,あべこべ,ランダム,ボイスなし,音色,演奏スキップ,オート,音符位置調整,特訓モード,等速|2P の分" (例 "10,1,0,2,0,3|0,0,1,0,1,0")。なければ null。</summary>
     public static PlayOptions? Dev(int side)
     {
         if (Environment.GetEnvironmentVariable("MT_OPT")?.Split('|') is not { } a || a.Length <= side || a[side].Length == 0) return null;
         var v = Array.ConvertAll(a[side].Split(','), x => int.Parse(x, CultureInfo.InvariantCulture));
         int At(int i) => i < v.Length ? v[i] : 0;
-        return new PlayOptions { SpeedNo = At(0), Doron = At(1) != 0, Abekobe = At(2) != 0, Random = At(3), NoVoice = At(4) != 0, Tone = At(5), Skip = At(6) != 0, Auto = At(7) != 0, NoteAdjust = At(8), AdjustOn = At(8) != 0, Training = At(9) != 0 };
+        return new PlayOptions { SpeedNo = At(0), Doron = At(1) != 0, Abekobe = At(2) != 0, Random = At(3), NoVoice = At(4) != 0, Tone = At(5), Skip = At(6) != 0, Auto = At(7) != 0, NoteAdjust = At(8), AdjustOn = At(8) != 0, Training = At(9) != 0, Even = At(10) != 0 };
     }
 }
 

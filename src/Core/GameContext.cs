@@ -12,6 +12,7 @@ public sealed class GameContext
     public InputState Input { get; } = new();
     public SceneManager Scenes { get; } = new();
     public Action Exit { get; }
+    public RecordMenu? Record { get; internal set; }
 
     public GameContext(GraphicsDevice gd, SpriteBatch sb, FontProvider fonts, Action exit)
     {

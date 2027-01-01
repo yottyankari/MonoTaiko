@@ -254,6 +254,16 @@ public sealed class EnsoBackground : IDisposable
         DrawMob(sb);       // 下の帯より前 (仮)
     }
 
+    /// <summary>リプレイで、好きな所に飛んだとき: 入りや帰りの動きは出さずに、その所の様子にする。</summary>
+    public void Jump(List<EnsoLane> lanes, double t)
+    {
+        if (lanes.Count == 0) return;
+        for (int i = 0; i < lanes.Count && i < _sides.Length; i++) _clearAmount[_sides[i]] = lanes[i].Gauge.Cleared ? 1 : 0;
+        _clearAt = -99; _beat = lanes[0].Chart.Beat(t); double gauge = lanes[0].Gauge.Points * 100.0 / SoulGauge.Max;
+        _renda.Clear(); _rendaSeen = lanes[0].RollHits; _mobPose = lanes[0].Gauge.Full ? Pose.Loop : Pose.None; _mobFrom = _beat;
+        if (_entered) foreach (var d in _dancers) { d.Pose = (d.At.Clear ? lanes[0].Gauge.Cleared : gauge >= d.At.Gauge) ? Pose.Loop : Pose.None; d.From = _beat; }
+    }
+
     /// <summary>曲の頭の状態にもどす (最初からやりなおすとき。背景の組み合わせは、同じまま)。</summary>
     public void Reset() { _clearAmount.AsSpan().Clear(); _clearAt = 0; _last = -1; _beat = 0; _entered = false; _mobPose = Pose.None; _renda.Clear(); _rendaSeen = 0; foreach (var d in _dancers) { d.Pose = Pose.None; d.From = 0; } }
 

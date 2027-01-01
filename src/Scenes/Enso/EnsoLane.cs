@@ -114,12 +114,12 @@ public sealed class EnsoLane
     {
         while (_nextBranch < Chart.Branches.Count && Chart.Branches[_nextBranch] is var p && t >= p.JudgeAt)
         {
-            if (_rival != null && _rival._nextBranch <= _nextBranch) return;       // 人のほうが決まるのを待つ
+            if (_leader != null && _leader._nextBranch <= _nextBranch) return;       // 人のほうが決まるのを待つ
             bool wait = false; double v = p.Roll ? Long.Rolls(p.From, p.JudgeAt) : Judge.Accuracy(p.From, p.JudgeAt, out wait);
-            if (wait && _rival == null && t < p.JudgeAt + Judge.Bad) return;
+            if (wait && _leader == null && t < p.JudgeAt + Judge.Bad) return;
             bool hold = Chart.Holds.Exists(h => h.Time <= p.Start && (h.Branch < 0 || h.Branch == Playing(h.Time)));
             if (_training && _nextBranch < _seen && p.From < _from - 1e-6) hold = true;       // 特訓モード: 成績を見る所の途中から始めたら、前に決まった譜面のまま (仮)
-            int pick = _training && _nextBranch < _seen && p.From < _from - 1e-6 ? _picked[_nextBranch] : _rival != null ? _rival._picked[_nextBranch] : hold ? _branch : DevBranch != null ? int.Parse(DevBranch[_nextBranch % DevBranch.Length]) : p.Pick(v);
+            int pick = _training && _nextBranch < _seen && p.From < _from - 1e-6 ? _picked[_nextBranch]   : _leader != null ? _leader._picked[_nextBranch] : hold ? _branch : DevBranch != null ? int.Parse(DevBranch[_nextBranch % DevBranch.Length]) : p.Pick(v);
             if (Log) Console.WriteLine($"[branch] {_side + 1}P {t:0.00} {(p.Roll ? "連打" : "精度")} {v:0.00} (玄人 {p.Expert} 達人 {p.Master}) {_branch} → {pick}{(hold ? " 固定" : "")}");
             _picked[_nextBranch++] = pick;
             if (pick != _branch) { _branch = pick; _view.Change(pick, now); }
@@ -129,7 +129,8 @@ public sealed class EnsoLane
     private static readonly bool Log = Environment.GetEnvironmentVariable("MT_FRAMELOG") == "1";
 
     // ---- AIバトル演奏 ----
-    private readonly AiView? _ai; private readonly EnsoLane? _rival;        // _ai: AIバトル演奏。_rival: 人のレーン (AIどんのレーンだけ)。AIどんは、同じ分岐に行く
+    private readonly AiView? _ai; private readonly EnsoLane? _rival, _leader;       // _leader: 分岐で、ついて行くレーン (ゴーストは、自分の成績で分かれるので、ついて行かない)
+          // _ai: AIバトル演奏。_rival: 人のレーン (AIどんのレーンだけ)。AIどんは、同じ分岐に行く
     /// <summary>連打・風船を叩いた (AIどんも、同じだけ叩く)。</summary>
     public Action<bool, bool, double>? LongHit;
     public EnsoChara Chara => _chara;
@@ -143,10 +144,11 @@ public sealed class EnsoLane
         Sound?.Invoke(null, EnsoSounds.Ending(kind)); return kind;
     }
 
-    public EnsoLane(EnsoAssets a, Chart chart, int course, int side, float top, CharaSet chara, NamePlate? plate, int best, PlayOptions options, DanRun? dan = null, AiView? ai = null, EnsoLane? rival = null, bool training = false)
+    public EnsoLane(EnsoAssets a, Chart chart, int course, int side, float top, CharaSet chara, NamePlate? plate, int best, PlayOptions options, DanRun? dan = null, AiView? ai = null, EnsoLane? rival = null, bool training = false, bool ghost = false)
     {
-        _training = training; _dan = dan; _ai = ai; _rival = rival;
+        _training = training; _dan = dan; _ai = ai; _rival = rival; _leader = ghost ? null : rival;
         _options = options.Copy(); _speed = options.Speed; _doron = options.Doron; _voice = !options.NoVoice;
+        if (options.Even && dan == null && !PlayerSession.Ai) PlayOptions.MakeEven(chart);       // 段位道場と AIバトル演奏では、使えない
         _combo = new ComboView(course);
         _a = a; Best = best; _course = course; _plate = plate; Chart = chart; _side = side; _top = top;
         _fever = new FeverView(top > 276); _rank = new ScoreRankView(top > 276);
@@ -166,7 +168,7 @@ public sealed class EnsoLane
     private static readonly double? DevRoll = double.TryParse(Environment.GetEnvironmentVariable("MT_AUTOROLL"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : null;        // 開発用: 1 秒に何打か (0 = 叩かない)
     private double AutoRoll => DevRoll ?? _options.RollRate;
     /// <summary>オートプレイ (特殊演奏オプションか、開発用の MT_AUTO=1)。段位道場と AIバトル演奏では、使えない。</summary>
-    public bool IsAuto => EnsoScene.DevAuto || _options.Auto && _dan == null && !PlayerSession.Ai;
+    public bool IsAuto => EnsoScene.DevAuto || _options.Auto && _dan == null && _ai == null;
     private readonly List<double> _autoLong = new(); private int _longSound, _longHit;
     /// <summary>オートプレイ。音は、少し先の分まで、鳴る時刻を決めて頼んでおく (sound: 時刻と、ドンかどうか)。</summary>
     public void Auto(double t, double now, Action<double, bool> sound)
@@ -185,8 +187,12 @@ public sealed class EnsoLane
 
     /// <summary>叩くたびに呼ぶ (LAN 対戦で、相手に送る)。</summary>
     public Action<bool, bool, double>? Pressed;
+    /// <summary>リプレイ: 叩いた分を、ここに書きとめる (null なら、書きとめない)。</summary>
+    public Replay? Record { get => _record; set { _record = value; Judge.Judged = value == null ? null : (n, r, d) => value.Marks.Add(new Replay.Mark((float)n.Time, (byte)r, (float)d)); } }
+    private Replay? _record; private double _seenT = -1e9;       // _seenT: 見逃しを調べた、いちばん新しい時刻
     /// <summary>太鼓を叩いた。t = 叩いた時刻 (譜面の秒)。大音符は、片手でもよい。</summary>
-    public void Press(bool don, bool left, double t, double now)
+    public void Press(bool don, bool left, double t, double now) { PressCore(don, left, t, now); _record?.Hits.Add(new Replay.Hit(t, _seenT, don, left, Score.Score)); }
+    private void PressCore(bool don, bool left, double t, double now)
     {
         Pressed?.Invoke(don, left, t);
         Taiko.Hit(don ? left ? MiniTaiko.Part.DonLeft : MiniTaiko.Part.DonRight : left ? MiniTaiko.Part.KaLeft : MiniTaiko.Part.KaRight, now);
@@ -201,8 +207,8 @@ public sealed class EnsoLane
         }
         if (Judge.Hit(don, left, t) is not { } h) return;
         bool big = h.Note.Type >= 3; if (!_training) Gauge.Add(h.Result); _chara.Hit(h.Result, Judge.Combo, Gauge);
-        if (h.Result != Judge.Result.Bad) { _gogo.Good(now); _flying.Add(don, big, now); _combo.Bump(now); _scroll.Bump(Judge.Combo, now); if (_voice && EnsoSounds.Speaks(_course, Judge.Combo)) Sound?.Invoke(null, EnsoSounds.Combo(_side, Judge.Combo)); AddScore(h.Result == Judge.Result.Good ? Score.GoodPoints : Score.OkPoints, now); }        // 不可は、飛ばない
-        _effect.Hit(big, (int)h.Result, now);
+        if (h.Result != Judge.Result.Bad) { _gogo.Good(now); _flying.Add(don, big, now + HitEffect.FlyDelay); _combo.Bump(now); _scroll.Bump(Judge.Combo, now); if (_voice && EnsoSounds.Speaks(_course, Judge.Combo)) Sound?.Invoke(null, EnsoSounds.Combo(_side, Judge.Combo)); AddScore(h.Result == Judge.Result.Good ? Score.GoodPoints : Score.OkPoints, now); }        // 不可は、飛ばない
+        _effect.Hit(don, big, (int)h.Result, now);
     }
 
     // ---- くすだま (絵は KusudamaView) ----
@@ -257,7 +263,7 @@ public sealed class EnsoLane
     private void AddScore(int points, double now) { if (_training) return; Score.Add(points, now); if (_dan != null) return; _rank.Check(Score.Score, now); _best.Check(Score.Score, now); }
 
     /// <summary>叩かれないまま過ぎた音符 (見逃し) を、不可に数える。文字は出さない。キーを全部調べたあとに呼ぶ。</summary>
-    public void Miss(double t, double now) { while (Long.Fail(t) != null) { _balloon.Fail(now); _chara.BalloonFail(); } for (int i = Judge.Miss(t); i > 0; i--) { if (!_training) Gauge.Add(Judge.Result.Bad); _chara.Miss(Gauge); } Decide(t, now); RollVoice(t); if (!_training) CheckEnding(t, now); }
+    public void Miss(double t, double now) { _seenT = t; while (Long.Fail(t) != null) { _balloon.Fail(now); _chara.BalloonFail(); } for (int i = Judge.Miss(t); i > 0; i--) { if (!_training) Gauge.Add(Judge.Result.Bad); _chara.Miss(Gauge); } Decide(t, now); RollVoice(t); if (!_training) CheckEnding(t, now); }
 
     public void UpdateChara(double t, double now) { bool gogo = Chart.IsGogo(t, Playing(t)); _gogo.Update(gogo, now); _fever.Update(Gauge.Full, now); _chara.Update(t, now, gogo); }
     /// <summary>ゴーゴーの、背景のすぐ前に出るもの: スプラッシュと、レーンからはみ出した炎。レーンを描く前に、全員の分を描く。</summary>

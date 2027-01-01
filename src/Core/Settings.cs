@@ -16,6 +16,9 @@ public sealed class Settings
     /// <summary>演奏中に、歌詞を出す (歌詞のある曲だけ)。</summary>
     public bool ShowLyrics { get; set; } = true;
 
+    /// <summary>演奏中に、自分のいちばんいいリプレイとの、点数の差を出す。</summary>
+    public bool ShowGhost { get; set; }
+
     /// <summary>起動したときに、新しいバージョンがあるか、GitHub を見る。</summary>
     public bool CheckUpdate { get; set; } = true;
 

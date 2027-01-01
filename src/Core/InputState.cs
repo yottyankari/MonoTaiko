@@ -49,7 +49,7 @@ public sealed class InputState
     /// <summary>このフレームで押された。</summary>
     public bool Pressed(Keys k) => !(k == Keys.Enter && Alt) && _cur.IsKeyDown(k) && _prev.IsKeyUp(k) || k != Keys.None && k == _dev && k != _devPrev;
     /// <summary>太鼓の、その場所のキーが、このフレームで押された。</summary>
-    public bool Pressed(Pad p) { foreach (var k in PadKeys.Of(p)) if (Pressed(k)) return true; return false; }
+    public bool Pressed(Pad p) { foreach (var k in PadKeys.Played(p)) if (Pressed(k)) return true; return false; }
     /// <summary>どこかの太鼓のキーが、このフレームで押された。</summary>
     public bool PadPressed { get { foreach (var p in System.Enum.GetValues<Pad>()) if (Pressed(p)) return true; return false; } }
     /// <summary>このフレームで押されたキーのどれか (なければ None)。キー設定で使う。</summary>

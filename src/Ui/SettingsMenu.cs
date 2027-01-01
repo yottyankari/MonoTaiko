@@ -53,6 +53,7 @@ public sealed class SettingsMenu : IOverlay
             Toggle = Display.Toggle,
         },
         new Item { Label = "歌詞", Value = () => Settings.Current.ShowLyrics ? "出す" : "出さない", Toggle = () => Settings.Current.ShowLyrics = !Settings.Current.ShowLyrics },
+        new Item { Label = "ベストとの差", Value = () => Settings.Current.ShowGhost ? "出す" : "出さない", Toggle = () => Settings.Current.ShowGhost = !Settings.Current.ShowGhost },       // 演奏中に、自分のいちばんいいリプレイとの、点数の差を出す
         new Item { Label = "新しいバージョンの確認", Value = () => Settings.Current.CheckUpdate ? "する" : "しない", Toggle = () => Settings.Current.CheckUpdate = !Settings.Current.CheckUpdate },
         new Item { Page = 2, Label = "太鼓のキー", Value = () => "Enter で開く", Open = m => m._keys = new KeyPage() },
         VolumeItem("全体の音量", () => Settings.Current.VolumeMaster, v => Settings.Current.VolumeMaster = v, true),

@@ -99,6 +99,8 @@ public sealed class EntryScene : IScene
         string d = CharaFolder.Get(no);
         _chara[no] = (new CharaAnim(ctx.Gd, Path.Combine(d, "normal"), NormalFrames), new CharaAnim(ctx.Gd, Path.Combine(d, "10combo_full")));
     }
+    private CardAlready? _already;       // 「もう読み込んでいます」。出ているあいだは、太鼓も、次のカードも効かない (タイマーは動く。仮)
+    private bool InUse(int card) => _joinedL && _cardPlayerL && _cardNo[0] == card || _joinedR && _cardPlayerR && _cardNo[1] == card;
     // かざしたカードの演出を作る。キャラも、このときに読みはじめる
     private CardLoad NewCard(GameContext ctx)
     {
@@ -182,7 +184,7 @@ public sealed class EntryScene : IScene
     /// <param name="joinSide">選曲画面からもどってきたとき: 新しく入る側 (0 = 左、1 = 右)。ふつうの入りは -1。</param>
     public EntryScene(GameContext ctx, int joinSide = -1, double joinFrom = 0)
     {
-        _joinSide = joinSide; _joinFrom = joinFrom;
+        _joinSide = PlayerSession.UnseatAi(joinSide); _joinFrom = joinFrom;
         string dir = Path.Combine(Env.Default, "graphics", "01.entry");
         _bg = Gfx.LoadTexture(ctx.Gd, Path.Combine(dir, "Background.png"));
         _blur = Gfx.LoadTexture(ctx.Gd, Path.Combine(dir, "Background_blur.png"));
@@ -236,9 +238,11 @@ public sealed class EntryScene : IScene
             if (_save.Finished(Env.Now)) { _save.Dispose(); _save = null; }
         }
         bool panelOpen = _card != null && _card.SidePanelActive(Env.Now);   // 「どちらの太鼓で」が出ているあいだは、F/J などは、その画面のもの
-        int keyNo = _card == null && _start >= 0 ? CardLoad.KeyNumber(ctx) : 0;
+        if (_already != null && _already.Finished(Env.Now)) { _already.Dispose(); _already = null; }
+        int keyNo = _card == null && _already == null && _start >= 0 ? CardLoad.KeyNumber(ctx) : 0;
+        if (keyNo > 0 && InUse(keyNo)) { if (!_modeConfirmed) _already = new CardAlready(ctx, Env.Now); keyNo = 0; }       // もう使っているカード
         if (_card == null && _start >= 0 && (keyNo > 0 || DevCard())) { _pendingCardNo = keyNo > 0 ? keyNo : 1; _card = NewCard(ctx); _card.Start(Env.Now); _cardHides = _joinedL || _joinedR; _cardStartedAt = Env.Now; }   // Entry に入ったあと (ゲストで入ったあとも) 1〜9 で、カードの演出
-        if (_start >= 0 && !panelOpen && _card == null)
+        if (_start >= 0 && !panelOpen && _card == null && _already == null)
         {
             bool leftHit = ctx.Input.Pressed(Pad.DonL) || ctx.Input.Pressed(Pad.DonR) || DevStart();
             bool rightHit = ctx.Input.Pressed(Pad.DonL2) || ctx.Input.Pressed(Pad.DonR2) || DevStartR();
@@ -346,6 +350,7 @@ public sealed class EntryScene : IScene
         if (EnsoOnly) { if (_modeMenu.Selected != ModeMenu.Enso) _modeMenu.ResetToEnso(); return; }   // 2 人のときは、演奏ゲームだけ
         if (Env.Now - _modeBarAt < ModeMenu.ReadySec) return;
         // 左 (1 人) は D / K、右だけで入っているときは C / M (右側のカ)
+        if (_already != null) return;
         bool rightOnly = _joinedR && !_joinedL;
         var up = rightOnly ? Pad.KaL2 : Pad.KaL;
         var down = rightOnly ? Pad.KaR2 : Pad.KaR;
@@ -594,6 +599,7 @@ public sealed class EntryScene : IScene
             _card.DrawDim(ctx, Env.Now);                           // 背景を 50% グレーに (下の文字の下)
             _card.Draw(ctx, Env.Now);
         }
+        _already?.Draw(ctx.Sb, Env.Now);
         ctx.Sb.End();
         _reader.Draw(ctx);                                // 右上の札・IC・QR (通信中・通信成功のときの、50% グレーの上。暗くならない。黒フェードよりは背面)
         Gfx.Begin(ctx.Sb);
@@ -1228,5 +1234,5 @@ public sealed class EntryScene : IScene
         ctx.Sb.End();
     }
 
-    public void Dispose() { _cloud.Dispose(); _guide?.Dispose(); _guideBg?.Dispose(); _donePlateText?.Dispose(); _acctText[0]?.Dispose(); _acctText[1]?.Dispose(); foreach (var p in _acctPlate) p?.Dispose(); _newPlate1P.Dispose(); _newPlate2P.Dispose(); _barWhite.Dispose(); _plateBase.Dispose(); _plateLeft.Dispose(); _plateRight.Dispose(); _plate2PRight.Dispose(); _plateTextL.Dispose(); _nameBg1P?.Dispose(); _nameBg2P?.Dispose(); _circle1P?.Dispose(); _circle2P?.Dispose(); _slot1P?.Dispose(); _slot2P?.Dispose(); _slotNow?.Dispose(); _ringNow?.Dispose(); _ringOutline?.Dispose(); _arrow?.Dispose(); _slotOutline?.Dispose(); foreach (var (_, c) in _chara) { c.Normal.Dispose(); c.Full.Dispose(); } _modeMenu.Dispose(); _card?.Dispose(); _plateTextR.Dispose(); _reader.Dispose(); _timer.Dispose(); _barText?.Dispose(); _bgm?.Dispose(); _coin.Dispose(); _bg.Dispose(); _light.Dispose(); _fireworks.Dispose(); _blur.Dispose(); _creditBar.Dispose(); }
+    public void Dispose() { _already?.Dispose(); _cloud.Dispose(); _guide?.Dispose(); _guideBg?.Dispose(); _donePlateText?.Dispose(); _acctText[0]?.Dispose(); _acctText[1]?.Dispose(); foreach (var p in _acctPlate) p?.Dispose(); _newPlate1P.Dispose(); _newPlate2P.Dispose(); _barWhite.Dispose(); _plateBase.Dispose(); _plateLeft.Dispose(); _plateRight.Dispose(); _plate2PRight.Dispose(); _plateTextL.Dispose(); _nameBg1P?.Dispose(); _nameBg2P?.Dispose(); _circle1P?.Dispose(); _circle2P?.Dispose(); _slot1P?.Dispose(); _slot2P?.Dispose(); _slotNow?.Dispose(); _ringNow?.Dispose(); _ringOutline?.Dispose(); _arrow?.Dispose(); _slotOutline?.Dispose(); foreach (var (_, c) in _chara) { c.Normal.Dispose(); c.Full.Dispose(); } _modeMenu.Dispose(); _card?.Dispose(); _plateTextR.Dispose(); _reader.Dispose(); _timer.Dispose(); _barText?.Dispose(); _bgm?.Dispose(); _coin.Dispose(); _bg.Dispose(); _light.Dispose(); _fireworks.Dispose(); _blur.Dispose(); _creditBar.Dispose(); }
 }

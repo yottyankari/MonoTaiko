@@ -86,6 +86,13 @@ public sealed class KusudamaView : IDisposable
         foreach (var l in _lanes) l.KusudamaAway = Away(l, now);
     }
 
+    /// <summary>リプレイで、好きな所に飛んだとき: もう終わっているくすだまは、出さない。</summary>
+    public void Jump(double t)
+    {
+        _note = null; _state = null; _popAt = _failAt = -1;
+        foreach (var l in _lanes) if (l.KusudamaAt(t) is { } n && (l.Long.Of(n).Popped || t >= n.End)) _note = n;
+    }
+
     private LongNotes.State? Of(Note n) { foreach (var l in _lanes) if (l.Chart.Notes.Contains(n)) return l.Long.Of(n); return null; }
     private bool Joins(EnsoLane l) => _state != null && l.HasKusudama(_state);
     private bool Away(EnsoLane l, double now) => Joins(l) && (_popAt >= 0 ? (now - _popAt) * 60 < Back : _failAt < 0 || (now - _failAt) * 60 < FailBack);

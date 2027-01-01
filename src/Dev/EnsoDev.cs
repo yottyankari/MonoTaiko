@@ -24,6 +24,7 @@ namespace MonoTaiko;
 ///   MT_SAVE=1                            オートなどで遊んでも、記録を保存する
 ///   MT_END=fail / clear / fc / dfc         曲の終わりの演出を、成績に関係なく出す
 ///   MT_BRANCH="2,1,0"                    譜面分岐を、成績に関係なく、この順にする
+///   MT_REPLAY="番号|曲名の一部"           そのカードの、いちばん新しいリプレイを見る (MT_GHOST=1 なら、それとたたかう。MT_EXPORT=1 なら、動画にする)
 ///   MT_CHARTCHECK=1                      songs の全部の譜面を読んで、おかしいものを書き出す
 /// </summary>
 public static class EnsoDev
@@ -47,6 +48,13 @@ public static class EnsoDev
         if (Environment.GetEnvironmentVariable("MT_SONGSELECT")?.Split('|') is { } ss)       // MT_SONGSELECT="カードの番号|左右 (0 / 1)": 選曲から始める (番号 0 = ゲスト)
         {
             int card = int.TryParse(ss[0], out int cn) ? cn : 0; PlayerSession.Sides[ss.Length > 1 && ss[1] == "1" ? 1 : 0] = card > 0 && PlayerCard.Read(card) is { } who ? who : new SideInfo(false, "どんちゃん", 0, 0); return new SongSelectScene(ctx);
+        }
+        if (Environment.GetEnvironmentVariable("MT_REPLAY")?.Split('|') is { } rp)
+        {
+            int card = int.Parse(rp[0]); var r = Replay.All(card).Find(x => rp.Length < 2 || x.Info.Title.Contains(rp[1]) || x.Info.Song.Contains(rp[1]));
+            if (r?.Tja is not { } tja || !r.LoadBody()) { Console.WriteLine("[dev] リプレイがありません"); return null; }
+            PlayerSession.Sides[0] = PlayerCard.Read(card) ?? new SideInfo(true, "どんちゃん", 0, 0, card);
+            return new EnsoScene(ctx, tja, SongLibrary.LoadSong(tja).Wave, new int?[] { r.Info.Course, null }, new TitleScreen(ctx), () => { }, replay: Environment.GetEnvironmentVariable("MT_GHOST") == "1" ? null : r, foe: Environment.GetEnvironmentVariable("MT_GHOST") == "1" ? r : null, export: Environment.GetEnvironmentVariable("MT_EXPORT") == "1");
         }
         if (Environment.GetEnvironmentVariable("MT_DANSELECT") is { }) { PlayerSession.Sides[0] ??= new SideInfo(true, "どんちゃん", 0, 0, DevCard); return new DanSelectScene(ctx); }       // 段位をえらぶ画面から
         var res2 = Environment.GetEnvironmentVariable("MT_DANRESULT")?.Split('|');

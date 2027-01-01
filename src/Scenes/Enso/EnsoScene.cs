@@ -24,7 +24,7 @@ public sealed partial class EnsoScene : IScene
 
     private readonly EnsoAssets _assets; private readonly List<EnsoLane> _lanes = new(); private readonly List<int> _sides = new();
     private readonly EnsoBackground? _bg; private readonly DanRun? _dan;       // _dan: 段位道場 (ふつうの演奏は null)。背景は、段位道場のものになる
-    private readonly List<NamePlate> _plates = new(); private readonly SongHeader _header; private readonly SongPlayer _song; private readonly IScene _back; private readonly Action _onBack; private readonly Action? _onQuit;
+    private readonly List<NamePlate> _plates = new(); private readonly SongHeader _header; private SongPlayer _song; private readonly IScene _back; private readonly Action _onBack; private readonly Action? _onQuit;
     private const float Cents2P = -20;               // 2 人のときの、2P の打音の高さ (セント。100 = 半音)
     private readonly (float[]? Dong, float[]? Ka)[] _tone = new (float[]?, float[]?)[2];       // 打音 [左右の人]。2 人のとき、2P が「太鼓」なら、Cents2P だけ低い
     private float[]? HitSound(bool don, bool side2) => don ? _tone[side2 ? 1 : 0].Dong : _tone[side2 ? 1 : 0].Ka;
@@ -45,10 +45,13 @@ public sealed partial class EnsoScene : IScene
     /// <param name="songNo">このプレイの、何曲目か (songs 曲のうち)。</param>
     /// <param name="back">終わったら、もどる画面 (その前に onBack を呼ぶ)。</param>
     /// <param name="onQuit">ポーズから「選曲画面にもどる」を選んだとき、back にもどる前に呼ぶ (なければ onBack)。</param>
+    /// <param name="replay">リプレイを見るとき (中身まで読んだもの)。</param>
+    /// <param name="foe">ゴースト対戦: 相手のリプレイ (中身まで読んだもの)。1 人のときだけ。</param>
+    /// <param name="export">リプレイを、録画しながら見る (操作はできない)。</param>
     /// <param name="from">最初からやりなおすとき: 前の演奏。読んであるキャラと背景を、そのまま使う。</param>
-    public EnsoScene(GameContext ctx, string tja, string? wave, int?[] courses, IScene back, Action onBack, int songNo = 1, int songs = 3, Action? onQuit = null, EnsoScene? from = null, DanRun? dan = null)
+    public EnsoScene(GameContext ctx, string tja, string? wave, int?[] courses, IScene back, Action onBack, int songNo = 1, int songs = 3, Action? onQuit = null, EnsoScene? from = null, DanRun? dan = null, Replay? replay = null, Replay? foe = null, bool export = false)
     {
-        _dan = dan; _lan = dan == null && courses[0] != null && courses[1] != null ? LanMatch.Current : null; _borrowed = _lan != null && !LanMatch.IsMine(tja);
+        _replay = replay; _foe = foe; _export = export; _dan = dan; _lan = dan == null && replay == null && courses[0] != null && courses[1] != null ? LanMatch.Current : null; _borrowed = _lan != null && !LanMatch.IsMine(tja);
         _back = back; _onBack = onBack; _onQuit = onQuit; _wave = wave; _retry = from != null;
         if (from != null) foreach (var (n, set) in from._charas) _charas[n] = set; _tja = tja; _courses = (int?[])courses.Clone();
         OptionIcons.Load(ctx.Gd); _assets = dan != null && from != null ? from._assets : new EnsoAssets(ctx.Gd); if (dan != null) _slept = dan.Slept;
@@ -58,8 +61,8 @@ public sealed partial class EnsoScene : IScene
         {
             if (courses[s] is not { } course) continue;
             Chart? c = null;
-            try { c = Chart.Load(tja, course, pair ? _lan is { IsHost: false } ? 1 - s : s : -1); } catch (Exception e) { Console.WriteLine($"[enso] {tja} を読めませんでした ({e.Message})"); }
-            charts[s] = c ?? new Chart(); Options(s).Apply(charts[s]!, _lan?.RandomOf(s)); _tone[s] = TaikoTone.Get(Options(s).Tone);
+            try { c = Chart.Load(tja, course, pair ? _lan is { IsHost: false } ? 1 - s : s : replay?.Info.Part ?? foe?.Info.Part ?? -1); } catch (Exception e) { Console.WriteLine($"[enso] {tja} を読めませんでした ({e.Message})"); }
+            charts[s] = c ?? new Chart(); _seed[s] = Opt(s).Random == 0 ? null : replay?.Info.Seed ?? SameSeed(Opt(s)) ?? Random.Shared.Next(); Opt(s).Apply(charts[s]!, _lan?.RandomOf(s) ?? (_seed[s] is { } seed ? new Random(seed) : null)); _tone[s] = TaikoTone.Get(Opt(s).Tone);
         }
         if (charts[0] is { } left && charts[1] is { } right) LoneKusudama(left, right);
         for (int s = 0; s < 2; s++)
@@ -72,15 +75,15 @@ public sealed partial class EnsoScene : IScene
             NamePlate? plate = null;
             if (dan != null && from != null) _plates.AddRange(from._plates.FindAll(x => { plate = x; return true; }));
             else if (PlayerSession.Sides[s] is { } info) _plates.Add(plate = new NamePlate(ctx, info, s, two: courses[0] != null));
-            if (PlayerSession.Ai && dan == null && charts.Count(x => x != null) == 1) { foreach (var n in c.Notes) if (n.Type == 9) { n.Type = 7; n.Se = SeNotes.Balloon; } _aiView = new AiView(ctx); }      // AIバトル演奏: くすだまは、風船になる
-            _lanes.Add(new EnsoLane(_assets, c, course, s, 276 + EnsoLane.Height * _lanes.Count, chara, plate, DevBest ?? (Options(s).Auto && dan == null && !PlayerSession.Ai ? 0 : BestScores.Get(_borrowed ? 0 : CardNo(s), tja, course)), Options(s), dan, _aiView)); _sides.Add(s);
+            if ((PlayerSession.Ai || foe != null) && dan == null && charts.Count(x => x != null) == 1) { foreach (var n in c.Notes) if (n.Type == 9) { n.Type = 7; n.Se = SeNotes.Balloon; } _aiView = new AiView(ctx, foe != null ? AiBattle.GhostName : PlayerNames.Ai); }      // AIバトル演奏: くすだまは、風船になる
+            _lanes.Add(new EnsoLane(_assets, c, course, s, 276 + EnsoLane.Height * _lanes.Count, chara, plate, DevBest ?? (Options(s).Auto && dan == null && _aiView == null ? 0 : BestScores.Get(_borrowed ? 0 : CardNo(s), tja, course)), Opt(s), dan, _aiView)); _sides.Add(s);
             _offset = c.Offset; vol = c.SongVol; _seVol = c.SeVol; _length = Math.Max(_length, c.Length);
             if (Log) Console.WriteLine($"[enso] {Path.GetFileName(tja)} コース{course}{(c.Double ? $" 双打P{s + 1}" : "")} 音符 {c.Notes.Count} 小節線 {c.Bars.Count} 長さ {c.Length:0.00} OFFSET {c.Offset} 分岐 {c.HasBranch} ゴーゴー {string.Join(" ", c.Gogo)} long " + string.Join(" ", c.Notes.FindAll(n => !n.IsHit).ConvertAll(n => $"{n.Type}:{n.Time:0.00}-{n.End:0.00}x{n.Hits}")));
         }
-        if (PlayerSession.Ai && dan == null && _lanes.Count == 1) StartAi(ctx, tja, charts[_sides[0]]!);
+        if (foe != null && _lanes.Count == 1) StartGhost(tja); else if (PlayerSession.Ai && dan == null && _lanes.Count == 1) StartAi(ctx, tja, charts[_sides[0]]!);
         if (_lanes.Count == 2) ShareKusudama(_lanes[0], _lanes[1]);
         if (_lanes.Exists(l => l.Chart.Notes.Exists(n => n.Type == 9))) _kusudama = new KusudamaView(ctx.Gd, _lanes) { Popped = () => PlayCue(null, EnsoSounds.Kusudama) };
-        if (CanSkip(courses)) _skip = new SkipView(ctx.Gd);
+        if (replay == null && CanSkip(courses)) _skip = new SkipView(ctx.Gd);
         CharaSet.DropPrepared();
         if (dan != null || _ai != null) { } else if (from != null) { _bg = from._bg; _bg?.Reset(); } else _bg = EnsoBackground.Take(ctx.Gd, _sides);
         string title = ""; _songNo = songNo; _songs = songs; try { var info = SongLibrary.LoadSong(tja); title = info.Title; _sub = info.Sub; } catch (Exception e) { Console.WriteLine($"[enso] 曲名を読めませんでした ({e.Message})"); }
@@ -88,15 +91,16 @@ public sealed partial class EnsoScene : IScene
         var folder = SongLibrary.FolderOf(tja); _header = new SongHeader(ctx, title, dan != null ? dan.Course.Songs[dan.Index].Genre : _lan != null ? _lan.Genre : folder is { Genre.Length: > 0 } ? folder.Genre : folder?.Title ?? SongLibrary.DanSongs(_ => true).Find(x => x.File.Equals(System.IO.Path.GetFullPath(tja), System.StringComparison.OrdinalIgnoreCase)).Genre ?? "", songNo, songs);
         if (dan != null) _lanes[0].InLane = () => { dan.View.DrawTitle(_drawing!, dan, _header.Title, _sub, Clock()); dan.View.DrawDoors(_drawing!.Sb, dan, Clock()); };
         if (dan == null) foreach (var l in _lanes) if (Lyrics.For(tja, wave, l.Chart) is { Count: > 0 } words) { _lyric = new LyricView(words, _ai != null); _lyricLane = l; if (Log) Console.WriteLine($"[lyric] {words.Count} 行"); break; }       // 段位道場は、下に条件が出ているので、出さない (仮)
-        _song = new SongPlayer(wave, vol);
+        _song = new SongPlayer(wave, vol); _songVol = vol;
         double skip = DevSkips[Math.Min(dan?.Index ?? 0, DevSkips.Length - 1)]; _devSkip = skip >= 0 ? skip : Math.Max(0, _lanes[0].LastNote - _offset + skip);
         int most = 0; foreach (var l in _lanes) { most = Math.Max(most, l.Chart.Notes.Count); l.Sound = PlayCue; }
         _sounds = new EnsoSounds(_sides.ToArray(), most);
         EnsoDev.KeyTest(); EnsoDev.KeyAt();
-        if (!DevPlayed && dan == null) foreach (int s in _sides) if (DevAuto || !_lanes[_sides.IndexOf(s)].IsAuto) RecentSongs.Add(_borrowed ? 0 : CardNo(s), tja);       // 始めた曲は、とちゅうでやめても入れる
+        if (!DevPlayed && dan == null && replay == null) foreach (int s in _sides) if (DevAuto || !_lanes[_sides.IndexOf(s)].IsAuto) RecentSongs.Add(_borrowed ? 0 : CardNo(s), tja);       // 始めた曲は、とちゅうでやめても入れる
         if (_lanes.Count == 2 && Options(1).Tone == 0) { float rate = MathF.Pow(2, Cents2P / 1200); _tone[1] = (Sfx.Repitch(_tone[1].Dong, rate), Sfx.Repitch(_tone[1].Ka, rate)); }
         if (_lan != null) _lanes[0].Pressed = (don, left, t) => _lan.SendPlay((byte)((don ? 1 : 3) + (left ? 0 : 1)), t);       // 自分が叩いた分を、相手に送る
-        _keys = new KeyWatcher(Array.FindAll(PlayKeys, k => _lan != null ? DevAuto || !_lanes[0].IsAuto : _sides.IndexOf(Array.IndexOf(PlayKeys, k) / 4) is >= 0 and var at && (DevAuto || !_lanes[at].IsAuto)), k => { int p = Array.IndexOf(PlayKeys, k); Sfx.PlayAt(HitSound(p % 4 < 2, p >= 4 && _lan == null), 0, _seVol); });        // 打音は、判定を待たずに、すぐ鳴らす
+        StartRecording(pair);
+        _keys = new KeyWatcher(Array.FindAll(PlayKeys, k => replay != null ? false : _lan != null ? DevAuto || !_lanes[0].IsAuto : _sides.IndexOf(Array.IndexOf(PlayKeys, k) / 4) is >= 0 and var at && (DevAuto || !_lanes[at].IsAuto)), k => { int p = Array.IndexOf(PlayKeys, k); Sfx.PlayAt(HitSound(p % 4 < 2, p >= 4 && _lan == null), 0, _seVol); });        // 打音は、判定を待たずに、すぐ鳴らす
     }
 
     // 自己ベスト: 曲を最後までやったら、カードの人だけ記録する (仮: クリアできなくても記録する)。開発用の機能を使ったときは、記録しない
@@ -175,9 +179,10 @@ public sealed partial class EnsoScene : IScene
     {
         // どんメダルは、プレイの最後の曲 (3 曲設定なら 3 曲目) でだけ、いつも 5 枚。最後の曲がない LAN 対戦では、もらえない (仮)。称号は、.tja に書いてあって、はじめて取ったときだけ。演奏スキップと自動演奏では、もらえない (仮)
         if (!DevPlayed && _skip is not { Used: true }) for (int i = 0; i < infos.Count; i++) if (!infos[i].Auto || DevAuto) infos[i] = infos[i] with { Reward = Rewards.Award(_sides[i], _tja, _courses[_sides[i]] ?? 0, infos[i].Crown, !_borrowed && _ai == null, _songNo >= _songs) };
-        if (!DevPlayed && infos[0].Ai is { } ai) ai.Total = AiRecords.Put(CardNo(_sides[0]), _tja, _courses[_sides[0]] ?? 0, ai);        // 演奏スキップなら、全部の区間が負け
+        if (!DevPlayed && infos[0].Ai is { Ghost: false } ai) ai.Total = AiRecords.Put(CardNo(_sides[0]), _tja, _courses[_sides[0]] ?? 0, ai);        // 演奏スキップなら、全部の区間が負け
         if (DevPlayed || _skip is { Used: true }) return;            // 演奏スキップで終わったら、記録しない
         for (int i = 0; i < _lanes.Count; i++) if (!infos[i].Auto || DevAuto) BestScores.Put(_borrowed ? 0 : CardNo(_sides[i]), _tja, _courses[_sides[i]] ?? 0, infos[i].Score, infos[i].Crown + 1);
+        SaveReplays(infos);
     }
 
     // くすだまは 2 人で割るもの。相手の譜面の同じところに、くすだまがなければ、風船に置きかえる
@@ -205,13 +210,14 @@ public sealed partial class EnsoScene : IScene
                 if (o.Type == 9 && o.Time < n.End && n.Time < o.End) { if (first) s.Need += Math.Max(1, o.Hits); first = false; b.Long.Share(o, s); }
         }
     }
-    private readonly KusudamaView? _kusudama; private readonly LyricView? _lyric; private readonly EnsoLane? _lyricLane;
+    private readonly KusudamaView? _kusudama; private readonly LyricView? _lyric; private EnsoLane? _lyricLane;
 
     // 声と、終わりの音。2 人が同じ終わり方なら、同じ音は 1 回だけ
     private readonly EnsoSounds _sounds; private readonly HashSet<(double, string)> _cued = new();
     private void PlayCue(double? at, string file)
     {
         if (at is { } when && !_cued.Add((Math.Round(when, 2), file))) return;
+        if (Quiet) return;
         if (at == null && _devSkip > 0 && _songT < _devSkip) return;          // 開発用: 飛ばした分は鳴らさない
         var s = _sounds.Get(file);
         if (Log) Console.WriteLine($"[cue] {file} {(at is { } w ? w.ToString("0.000") : $"すぐ (曲 {_songT:0.00})")} {(s == null ? "ファイルなし" : "")}");
@@ -223,7 +229,7 @@ public sealed partial class EnsoScene : IScene
     private enum Out { No, Result, Retry, Quit, Next }       // Next: 段位道場の、次の曲へ
     private Out _out; private readonly string? _wave; private readonly bool _retry; private double _clearAt = -1;
     private PauseMenu? _pause; private double _pauseAt, _slept, _leaveAt = -1; private PauseMenu.Choice _leave;
-    private double Clock() => (_pause != null ? _pauseAt : Env.Now) - _slept;
+    private double Clock() => (_pause != null || _held ? _pauseAt : Env.Now) - _slept;
 
     private void UpdatePause(GameContext ctx)
     {
@@ -244,7 +250,7 @@ public sealed partial class EnsoScene : IScene
     {
         Sfx.DropSong();
         if (_leave == PauseMenu.Choice.Restart && _dan != null) { _out = Out.Retry; _dan.DropMovies(); ctx.Scenes.Change(Dan(ctx, new DanRun(_dan.Course, _dan.View) { Slept = _slept }, _sides[0], _back, _onBack, this)); }       // 段位道場は、1 曲めから (仮)
-        else if (_leave == PauseMenu.Choice.Restart) { _out = Out.Retry; ctx.Scenes.Change(new EnsoScene(ctx, _tja, _wave, _courses, _back, _onBack, _songNo, _songs, _onQuit, this)); }
+        else if (_leave == PauseMenu.Choice.Restart) { _out = Out.Retry; ctx.Scenes.Change(new EnsoScene(ctx, _tja, _wave, _courses, _back, _onBack, _songNo, _songs, _onQuit, this, foe: _foe)); }
         else { _out = Out.Quit; (_onQuit ?? _onBack)(); ctx.Scenes.Change(_back); }
     }
 
@@ -252,7 +258,8 @@ public sealed partial class EnsoScene : IScene
     {
         if (_lan != null && UpdateLan(ctx)) return;
         double real = Env.Now, zero = Sfx.StreamZero();
-        if (_lan == null && _pause == null && _openAt >= 0 && Clock() >= _openAt && _fadeAt < 0 && _skip is not { Used: true } && !ctx.Input.Taken && ctx.Input.Pressed(Keys.Escape))
+        if (_replay != null && UpdateReplay(ctx, real, zero)) return;
+        if (_lan == null && _replay == null && _pause == null && _openAt >= 0 && Clock() >= _openAt && _fadeAt < 0 && _skip is not { Used: true } && !ctx.Input.Taken && ctx.Input.Pressed(Keys.Escape))
         {
             _pauseAt = real; _pause = new PauseMenu(); _keys.Paused = true; _song.Pause(); Sfx.PauseSong();
             if (Log) Console.WriteLine($"[pause] 開く 曲 {_songT:0.000}");
@@ -274,14 +281,15 @@ public sealed partial class EnsoScene : IScene
             _zeroFrame = (long)Math.Round((_t0 + _slept - zero) * AudioUtil.OutRate);
             _song.Start(_zeroFrame);
         }
-        _songT = _zeroFrame != long.MinValue && !double.IsNaN(zero) ? real - zero - _zeroFrame / (double)AudioUtil.OutRate : now - _t0;
+        _songT = _rate != 1 ? _rateSong + (now - _rateAt) * _rate : _zeroFrame != long.MinValue && !double.IsNaN(zero) ? real - zero - _zeroFrame / (double)AudioUtil.OutRate : now - _t0;
         double t = _songT + _offset;         // 譜面の時刻
         foreach (var c in _charas.Values) c.Pump();
         _bg?.Update(_lanes, t, now, _openAt);
         foreach (var l in _lanes) l.UpdateChara(t, now); _aiLane?.UpdateChara(t, now);
         if (Log && now - _logAt > 1) { _logAt = now; Console.WriteLine($"[enso] 曲 {_songT:0.000} 時計との差 {(_songT - (now - _t0)) * 1000:0.0}ms 音の遅れ {(Sfx.Written / (double)AudioUtil.OutRate - (real - zero)) * 1000:0}ms 曲の音 {_song.TakePeak():0.00} " + string.Join(" / ", _lanes.ConvertAll(l => $"良{l.Judge.Count[0]} 可{l.Judge.Count[1]} 不可{l.Judge.Count[2]} 魂{l.Gauge.Points} 点{l.Score.Score} 連打{l.Long.Total} 平均ずれ{(l.Judge.DiffCount > 0 ? l.Judge.DiffSum / l.Judge.DiffCount * 1000 : 0):0.0}ms"))); }
 
-        for (int i = 0; i < _lanes.Count; i++) if (_lanes[i].IsAuto && !(_lan != null && i == 1)) { bool side2 = _sides[i] == 1; _lanes[i].Auto(t, now, (at, don) =>
+        if (_replay != null) FeedReplay(t, now);
+        for (int i = 0; i < _lanes.Count; i++) if (_replay == null && _lanes[i].IsAuto && !(_lan != null && i == 1)) { bool side2 = _sides[i] == 1; _lanes[i].Auto(t, now, (at, don) =>
             {
                 if (at < t - 0.1) return;        // 途中から始めたときの、過ぎた音符
                 if (_zeroFrame != long.MinValue) Sfx.PlayAt(HitSound(don, side2), _zeroFrame + (long)Math.Round((at - _offset) * AudioUtil.OutRate), _seVol);
@@ -294,11 +302,11 @@ public sealed partial class EnsoScene : IScene
             for (int i = 0; i < _lanes.Count; i++)
                 if ((_sides[i] == 1) == rightTaiko) _lanes[i].Press(p < 2, p % 2 == 0, t - (real - at), now);
         }
-        if (DevPlay != null) foreach (var l in _lanes) if (_lan == null || l == _lanes[0]) DevHit(l, t, now);
-        _ai?.Play(t, now);
+        if (DevPlay != null && _replay == null) foreach (var l in _lanes) if (_lan == null || l == _lanes[0]) DevHit(l, t, now);
+        if (_foe != null) FeedRival(t, now); else _ai?.Play(t, now);
         if (_lan != null) { _lanes[0].Miss(t, now); _lan.SendPlay(0, t); LanRival(t, now); }
-        else foreach (var l in _lanes) l.Miss(t, now);
-        if (_ai != null) { _aiLane!.Miss(t, now); UpdateAi(t, now); }
+        else if (_replay == null) foreach (var l in _lanes) l.Miss(t, now);
+        if (_ai != null) { if (_foe == null) _aiLane!.Miss(t, now); UpdateAi(t, now); }
         _kusudama?.Update(t, now);
         if (_dan != null) { UpdateDan(ctx, t, now); if (_dan.CloseAt >= 0 || _out != Out.No) return; }       // 襖が閉まりはじめたら、演奏スキップも効かない
         if (_skip != null && now >= _openAt && t < _length && !ctx.Input.Taken)       // 譜面が終わったら、もう減らない (仮)
@@ -337,6 +345,7 @@ public sealed partial class EnsoScene : IScene
             foreach (var o in PlayerSession.Options) o.Reset();       // 段位道場は、3 曲で 1 回
             ctx.Scenes.Change(new DanResultScene(ctx, _dan, points, side, i.Chara, i.Plate!, best, _back)); return;
         }
+        if (_replay != null) { if (_fadeAt >= 0 && now - _fadeAt >= FadeOut && _out == Out.No) { _leave = PauseMenu.Choice.Quit; Leave(ctx); } return; }       // リプレイは、リザルトには行かずに、もどる
         if (_fadeAt >= 0 && now - _fadeAt >= FadeOut + (_ai != null && _skip is not { Used: true } ? AiBlackSec : 0) && _out == Out.No) { _out = Out.Result; var infos = Infos(); SaveBest(infos); ctx.Scenes.Change(new ResultScene(ctx, infos, _titleText, _songNo, _songs, _back, _onBack)); }
     }
 
@@ -381,6 +390,7 @@ public sealed partial class EnsoScene : IScene
         if (_dan != null) { _dan.Movie?.Draw(sb, now); _dan.NextMovie?.Draw(sb, now); _dan.Extra?.Draw(sb, now); _dan.NextExtra?.Draw(sb, now); if (_dan.Index == 0 && _dan.Movie == null && now - _danFrom < DanInSec) Gfx.FillBlack(sb, _danFrom < 0 ? 1 : (float)(1 - (now - _danFrom) / DanInSec)); }
         else if (_retry) { if (_clearAt < 0) _clearAt = now; Gfx.FillBlack(sb, (float)(1 - (now - _clearAt) / LeaveSec)); }       // やりなおしは、黒から晴れる
         sb.End();
+        DrawGhost(ctx, t); DrawReplay(ctx);
         _lanMenu?.Draw(ctx);
         if (_pause == null && _leaveAt < 0) return;
         _pause?.Draw(ctx);

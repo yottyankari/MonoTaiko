@@ -57,7 +57,7 @@ namespace MonoTaiko
             Credits.Preload();
             SongLibrary.Refresh();        // 曲は、選曲画面に行く前に、うしろで読んでおく
             _presenter = new Presenter(GraphicsDevice);
-            _ctx = new GameContext(GraphicsDevice, new SpriteBatch(GraphicsDevice), new FontProvider(), Exit);
+            _ctx = new GameContext(GraphicsDevice, new SpriteBatch(GraphicsDevice), new FontProvider(), Exit) { Record = _record };
             Window.TextInput += (_, e) => _ctx.Input.AddChar(e.Character); Ime.Decided = _ctx.Input.AddChar;
             _net = new NetStatusIcon(GraphicsDevice);
             _settings.SkinChanged = () => { _net?.Dispose(); _net = new NetStatusIcon(GraphicsDevice); _ctx.Scenes.Change(new TitleScreen(_ctx)); };

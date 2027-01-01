@@ -31,12 +31,12 @@ public sealed class LanHello
 public sealed class LanOptions
 {
     public int Speed { get; set; } public int Random { get; set; } public int Tone { get; set; } public int Adjust { get; set; } public int Roll { get; set; }
-    public bool Doron { get; set; } public bool Abekobe { get; set; } public bool NoVoice { get; set; } public bool AdjustOn { get; set; } public bool Auto { get; set; }
-    public static LanOptions Of(PlayOptions o) => new() { Speed = o.SpeedNo, Random = o.Random, Tone = o.Tone, Adjust = o.NoteAdjust, Roll = o.RollNo, Doron = o.Doron, Abekobe = o.Abekobe, NoVoice = o.NoVoice, AdjustOn = o.AdjustOn, Auto = o.Auto };
+    public bool Doron { get; set; } public bool Abekobe { get; set; } public bool NoVoice { get; set; } public bool AdjustOn { get; set; } public bool Auto { get; set; } public bool Even { get; set; }
+    public static LanOptions Of(PlayOptions o) => new() { Speed = o.SpeedNo, Random = o.Random, Tone = o.Tone, Adjust = o.NoteAdjust, Roll = o.RollNo, Doron = o.Doron, Abekobe = o.Abekobe, NoVoice = o.NoVoice, AdjustOn = o.AdjustOn, Auto = o.Auto, Even = o.Even };
     public void To(PlayOptions o)
     {
         o.SpeedNo = Math.Clamp(Speed, 0, PlayOptions.Speeds.Length - 1); o.Random = Math.Clamp(Random, 0, 2); o.Tone = Math.Clamp(Tone, 0, TaikoTone.Count - 1); o.NoteAdjust = Math.Clamp(Adjust, -PlayOptions.NoteAdjustMax, PlayOptions.NoteAdjustMax);
-        o.RollNo = Math.Clamp(Roll, 0, PlayOptions.RollRates.Length - 1); o.Doron = Doron; o.Abekobe = Abekobe; o.NoVoice = NoVoice; o.AdjustOn = AdjustOn; o.Auto = Auto; o.Skip = false;
+        o.RollNo = Math.Clamp(Roll, 0, PlayOptions.RollRates.Length - 1); o.Doron = Doron; o.Abekobe = Abekobe; o.NoVoice = NoVoice; o.AdjustOn = AdjustOn; o.Auto = Auto; o.Even = Even; o.Skip = false;
     }
 }
 /// <summary>選曲で、ホストが実際に動かしたこと。ゲストは、これを順に、同じように動かす。K: mv バーを動かす / dec 決定 / df 難易度の画面 / ab 曲をもらえなかったので、もどる。S = だれが (0 = ホスト)。</summary>

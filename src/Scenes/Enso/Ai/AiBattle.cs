@@ -11,6 +11,8 @@ public sealed record AiResult(bool[] Wins, int[] Crowns)
     public bool Won => Wins.Count(w => w) * 2 > Wins.Length;
     /// <summary>この勝ちを足したあとの、合計の勝利数 (記録しないとき・負けたときは 0)。</summary>
     public int Total { get; set; }
+    /// <summary>ゴースト対戦か (記録には数えない)。Foe = 相手の名前、FoeChara = 相手のキャラの番号。</summary>
+    public bool Ghost { get; init; } public string Foe { get; init; } = PlayerNames.Ai; public int FoeChara { get; init; } = CharaFolder.AiDon;
 }
 
 /// <summary>
@@ -88,10 +90,12 @@ public sealed class AiBattle
 
     private int Wins(bool side) => Win.Count(w => w == side);
     /// <summary>AIどんが怒って、強くなっている (仮: 人が 2 区間以上多く勝っている)。</summary>
-    public bool Angry => !Over && Wins(true) - Wins(false) >= 2;
+    public bool Angry => !Ghost && !Over && Wins(true) - Wins(false) >= 2;
     /// <summary>演奏スキップを使った: 全部の区間が負けで、王冠もなし。</summary>
     public void Forfeit() { for (int i = 0; i < Sections; i++) { Win[i] = false; Crown[i] = -1; } Index = Sections; }
-    public AiResult Result => new(Win.Select(w => w == true).ToArray(), (int[])Crown.Clone());
+    public AiResult Result => new(Win.Select(w => w == true).ToArray(), (int[])Crown.Clone()) { Ghost = Ghost, Foe = Ghost ? GhostName : PlayerNames.Ai, FoeChara = GhostChara };
+    /// <summary>ゴースト対戦: 相手は、AIどんの代わりに、自分のリプレイ。叩くのは EnsoScene (FeedRival)。</summary>
+    public bool Ghost { get; init; } public int GhostChara { get; init; } = CharaFolder.AiDon; public const string GhostName = "ゴースト";
 
     // ---- AIどんの演奏: 人の精度に合わせて、陣地が離れると、近づくほうへ、良と可の割合を変える (式は仮) ----
     private double _lack = 0.05; private int _seen; private List<Note>? _list; private int _next; private readonly HashSet<Note> _done = new(); private Note? _plan; private double _offset; private bool _miss, _left;

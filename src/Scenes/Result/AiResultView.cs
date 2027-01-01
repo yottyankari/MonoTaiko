@@ -25,7 +25,7 @@ public sealed class AiResultView : IDisposable
         Texture2D? T(string n) { string p = Path.Combine(Env.Default, "graphics", AiView.Dir, "result", n + ".png"); return Skin.Exists(p) ? Gfx.LoadTexture(ctx.Gd, p) : null; }
         _back = T(r.Won ? "Back_Win" : "Back_Lose"); _effect = T("Back_Effect"); _panel = T("Panel"); _label = T("Section_Label"); _empty = T("Badge_Empty"); _win = T("Badge_Win"); _lose = T("Badge_Lose"); _white = T("Badge_White");
         _text = T(r.Won ? "Text_Win" : "Text_Lose"); _laurel = r.Won ? T("Text_Win_Laurel") : null; _glow = r.Won ? null : T("Text_Lose_Glow");
-        _title = ResultPlayer.Text(ctx, FontRole.Main, "VS." + PlayerNames.Ai, PlayerNames.Fit(ctx, FontRole.Main, "VS." + PlayerNames.Ai, 36, 500), 4); _no = new RenderTarget2D[r.Wins.Length];
+        _title = ResultPlayer.Text(ctx, FontRole.Main, "VS." + r.Foe, PlayerNames.Fit(ctx, FontRole.Main, "VS." + r.Foe, 36, 500), 4); _no = new RenderTarget2D[r.Wins.Length];
         for (int i = 0; i < _no.Length; i++) _no[i] = ResultPlayer.Text(ctx, FontRole.Main, i + 1 + "区", 24, 3.5f);
         _bx = side == 1 ? 1920 - 503 - 352 : 503;
         if (r.Total > 0)
@@ -35,7 +35,7 @@ public sealed class AiResultView : IDisposable
             var teal = new Color(20, 110, 112); _total = AiView.Text(ctx, "合計勝利数", 21, 3, Color.White, teal); _rest = AiView.Text(ctx, "次のごほうびまでの勝利数", 21, 3, Color.White, teal);
             _round = MakeRound(ctx.Gd);
         }
-        _don = new CharaAnim(ctx.Gd, Path.Combine(CharaFolder.Get(CharaFolder.AiDon), "normal"));
+        _don = new CharaAnim(ctx.Gd, Path.Combine(CharaFolder.Get(r.FoeChara), "normal"));
     }
 
     public void DrawBack(SpriteBatch sb, float f)

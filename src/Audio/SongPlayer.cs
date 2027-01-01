@@ -43,6 +43,9 @@ public sealed class SongPlayer : IDisposable
     /// <summary>止めていたサンプルの数だけ、曲の頭を後ろへずらして、続きから鳴らす。</summary>
     public void Resume(long frames) { lock (_lock) { _paused = false; _zero += frames; if (_playing != null) { _playing.Zero = _zero; _playing.Paused = false; } } }
 
+    /// <summary>曲の 0 秒を、機器の zeroFrame 番めのサンプルに合わせなおして、そこから鳴らす (リプレイの、早送り・巻きもどし)。もう最後まで流れていて、できなければ false。</summary>
+    public bool MoveTo(long zeroFrame) { lock (_lock) { if (_playing is { Closed: true }) return false; _paused = false; _zero = zeroFrame; if (_playing != null) { _playing.Zero = zeroFrame; _playing.Paused = false; } return true; } }
+
     public void FadeOut(double sec) { lock (_lock) _playing?.FadeOut(sec); }
     public float TakePeak() { lock (_lock) return _playing?.TakePeak() ?? 0; }
 
@@ -61,7 +64,7 @@ public sealed class SongPlayer : IDisposable
         private readonly WaveStream _file; private readonly ISampleProvider _out; private readonly float _vol;
         public long Zero; public volatile bool Paused;
         private long _next;                 // 次に出す、曲のサンプル
-        private float _gain = 1, _peak, _mix = Mix.Song; private volatile float _step; private volatile bool _cut; private bool _closed;
+        private float _gain = 1, _peak, _mix = Mix.Song; private volatile float _step; private volatile bool _cut; private volatile bool _closed; public bool Closed => _closed;
         public WaveFormat WaveFormat => _out.WaveFormat;
 
         public Source(string path, float vol)

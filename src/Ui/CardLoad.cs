@@ -14,7 +14,7 @@ namespace MonoTaiko;
 public sealed class CardLoad : IDisposable
 {
     // ---- 時間 (秒) ----
-    private const double ScaleSec = 0.1;                 // 細い形 → 元の大きさ
+    internal const double ScaleSec = 0.1;                // 細い形 → 元の大きさ
     private const float ThinY = 0.16f;                   // 細いときの、縦の大きさ (元の 0.16 倍)
     private const double BoxFadeSec = 0.25;              // 箱が、フェードで出る時間
     private const double TextFadeSec = 0.15;             // 文字が、フェードで出る時間
@@ -88,6 +88,13 @@ public sealed class CardLoad : IDisposable
         _side = new SideSelect(ctx, playerName, chara);
         _hold = HoldMin + new Random().NextDouble() * (HoldMax - HoldMin);
     }
+
+    /// <summary>箱の上の段に出す、大きい文字の画像。</summary>
+    internal static RenderTarget2D TitleText(GameContext ctx, string text) => RenderText(ctx, new[] { (text, TitleY, true) });
+    internal static float BoxAlpha(double s) => Clamp01(s / BoxFadeSec);
+    /// <summary>箱が、細い形から元の大きさになって、フェードで出る (s = 出はじめてからの秒、mul = 消えるときの濃さ)。</summary>
+    internal static void DrawOpening(SpriteBatch sb, Texture2D? box, Texture2D text, double s, float mul)
+        => DrawPanel(sb, box, text, Math.Max(0.01f, ThinY + (1 - ThinY) * EaseOut(s / ScaleSec)), BoxAlpha(s) * mul, Clamp01((s - BoxFadeSec / 4) / TextFadeSec) * mul);
 
     /// <summary>箱の画像と同じ大きさ (1456x496) の、文字の画像。箱と一緒に、拡大・縮小できる。</summary>
     private static RenderTarget2D RenderText(GameContext ctx, (string Text, float Y, bool Title)[] lines)
@@ -225,11 +232,11 @@ public sealed class CardLoad : IDisposable
     }
 
     /// <summary>箱と文字を、中心を軸に、縦だけ sy 倍にして描く。</summary>
-    private void DrawPanel(SpriteBatch sb, Texture2D box, Texture2D text, float sy, float boxA, float textA)
+    private static void DrawPanel(SpriteBatch sb, Texture2D? box, Texture2D text, float sy, float boxA, float textA)
     {
-        var origin = new Vector2(box.Width / 2f, box.Height / 2f);
+        var origin = new Vector2(text.Width / 2f, text.Height / 2f);       // 箱と文字は、同じ大きさ
         var scale = new Vector2(1f, sy);
-        sb.Draw(box, BoxCenter, null, Color.White * boxA, 0f, origin, scale, SpriteEffects.None, 0f);
+        if (box != null) sb.Draw(box, BoxCenter, null, Color.White * boxA, 0f, origin, scale, SpriteEffects.None, 0f);
         if (textA > 0.002f) sb.Draw(text, BoxCenter, null, Color.White * textA, 0f, origin, scale, SpriteEffects.None, 0f);
     }
 

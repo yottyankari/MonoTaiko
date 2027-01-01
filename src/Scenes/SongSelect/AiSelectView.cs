@@ -89,8 +89,8 @@ public sealed class AiSelectView : IDisposable
     public bool DrawBest(SpriteBatch sb, PlayerHud hud, int side, string? file, int course, int score)
     {
         if (side != _side || course < 3 || file == null || score <= 0 || (course == 4 ? _bestUra : _best) is not { } t) return false;       // ほかのコースは板の絵がないので、いつもの板 (仮)
-        var at = new Vector2(side == 0 ? 19 : 1920 - 19 - t.Width, 558); sb.Draw(t, at, Color.White);
-        hud.DrawBestText(sb, score, at + new Vector2(207, 30), at.X + 268, at.Y + 43);
+        var at = new Vector2(side == 0 ? 19 : 1920 - 19 - t.Width, 570); sb.Draw(t, at, Color.White);       // 上のどんメダルの板と重ならない高さ (参考の動画から測った場所より 12 下。仮)
+        hud.DrawBestText(sb, score, at + new Vector2(207, 27), at.X + 268, at.Y + 43);
         if (_rec.Of(file, course) is { } c)
             for (int i = 0; i < c.Length && i < 5; i++) if (c[i] > 0 && _crown[Math.Min(c[i], 3) - 1] is { } k) sb.Draw(k, at + new Vector2(52 + 53 * i, 108), null, Color.White, 0, new Vector2(28), 0.8f, SpriteEffects.None, 0);
         return true;

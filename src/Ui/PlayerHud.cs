@@ -24,6 +24,21 @@ public static class PlayerSession
     public static readonly int?[] LastCourse = new int?[2];
     /// <summary>AIバトル演奏で遊んでいるか (Entry で選ぶ)。</summary>
     public static bool Ai = DevAi; public static bool DevAi => Environment.GetEnvironmentVariable("MT_AI") == "1";
+    /// <summary>AIバトル演奏は、いつも 1P (ユーザーに聞いた)。右側に 1 人で入った人を、オプションなども一緒に、左側へ移す。太鼓は、自分が入った 2P のものを、そのまま使う (PadKeys.Swap)。</summary>
+    public static void SeatForAi()
+    {
+        if (!Ai || Sides[0] != null || Sides[1] is not { } p) return;
+        Sides[0] = p.Card ? p : p with { Name = PlayerNames.Guest(0) }; Sides[1] = null;       // キャラは、選んだときのまま (仮)
+        (Options[0], Options[1]) = (Options[1], Options[0]); (LastCourse[0], LastCourse[1]) = (LastCourse[1], null); PadKeys.Swap = true;
+    }
+    /// <summary>Entry にもどるとき: SeatForAi で移した人を、もとの右側へもどす。side = これから入ってくる人の側 (-1 = なし)。</summary>
+    /// <returns>もどしたあとの、入ってくる人の側。</returns>
+    public static int UnseatAi(int side)
+    {
+        if (!PadKeys.Swap) return side;
+        PadKeys.Swap = false; (Sides[0], Sides[1]) = (Sides[1], Sides[0]); (Options[0], Options[1]) = (Options[1], Options[0]); (LastCourse[0], LastCourse[1]) = (LastCourse[1], LastCourse[0]);
+        return side < 0 ? side : 1 - side;
+    }
     /// <summary>AIどんの調子 (1 わるい 〜 5 いい)。1 曲ごとに変わる。</summary>
     public static int AiCondition = 3;
     /// <summary>調子を、くじで決める (仮: まんなかが出やすい)。</summary>

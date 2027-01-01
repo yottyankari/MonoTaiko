@@ -42,10 +42,11 @@ public sealed class RecordMenu : IOverlay, IDisposable
         else if (enter) try { Directory.CreateDirectory(Recorder.Folder); Process.Start(new ProcessStartInfo(Recorder.Folder) { UseShellExecute = true }); } catch (Exception e) { Console.WriteLine($"[rec] 開けませんでした ({e.Message})"); }
     }
 
-    public void Start(GameContext ctx)
+    /// <param name="oneSong">設定に関係なく、演奏が終わったら止める (リプレイを動画にするとき)。</param>
+    public void Start(GameContext ctx, bool oneSong = false)
     {
         if (_rec != null || _closing != null) return;
-        try { _rec = new Recorder(ctx.Gd, ctx.Sb, Settings.Current); }
+        try { _rec = new Recorder(ctx.Gd, ctx.Sb, Settings.Current, oneSong ? 1 : null); }
         catch (Exception e) { Console.WriteLine($"[rec] 始められませんでした ({e.Message})"); Note("録画を始められませんでした"); }
     }
     private void Stop() { _closing = _rec; _rec = null; _closing!.Stop(); Note("録画を保存しています…"); }

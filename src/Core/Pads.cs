@@ -18,6 +18,10 @@ public static class PadKeys
     private static Keys[][] Default() => Defaults.Select(k => new[] { k }).ToArray();
 
     public static Keys[] Of(Pad p) => _table[(int)p];
+    /// <summary>1P と 2P の太鼓を入れかえる (AIバトル演奏で、2P から 1P に移った人が、2P の太鼓のまま叩くとき)。キー設定の画面には、関係ない。</summary>
+    public static volatile bool Swap;
+    /// <summary>叩いたときに見るキー (Swap を入れたもの)。</summary>
+    public static Keys[] Played(Pad p) => _table[Swap ? (int)p ^ 4 : (int)p];
     public static void Reset() { _table = Default(); Store(); }
 
     /// <summary>ほかの機能が使うキー (Esc・Enter・Tab・Insert・数字・F1〜F24・Alt・Windows など) は、太鼓には使えない。</summary>

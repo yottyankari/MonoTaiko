@@ -31,6 +31,7 @@ public static class OptionIcons
         if (o.Abekobe && Get("abekobe") is { } abekobe) yield return abekobe;
         if (o.Random != 0 && Get("random_" + (o.Random - 1)) is { } random) yield return random;
         if (o.AdjustOn && Get("adjust") is { } adjust) yield return adjust;       // 音符位置調整を「する」にしたとき (0 でも出す = 仮)
+        if (o.Even && Get("even") is { } even) yield return even;       // 素材があれば
         if ((auto || o.Auto) && Get("auto") is { } a) yield return a;       // 並びの最後 (仮)
         static Texture2D? Get(string n) => _tex.TryGetValue(n, out var t) ? t : null;
     }

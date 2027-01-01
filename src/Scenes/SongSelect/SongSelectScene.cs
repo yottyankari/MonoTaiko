@@ -53,7 +53,7 @@ public sealed partial class SongSelectScene : IScene
     private sealed class Item
     {
         public bool Special;       // 特集のフォルダ。Shop = どんメダルショップの季節。Season・Price = 店の中の曲の、季節と枚数
-        public Kind Kind; public double OpenedAt; public string Title = "", Bar = "", Bg = "", Desc = ""; public string? Pop, Dir, Deco; public bool Sort, Dan; public bool[]? Branch; public string Genre = ""; public string? Wave, File; public double Demo; public bool Fav, Recent; public int[]? Levels; public List<LanSong>? Lan; public string? Hash, Shop, Season; public int Price; public readonly int[] Crown = { -1, -1 }, Rank = { -1, -1 }, BestCourse = { -1, -1 }, Best = new int[2], BestUra = new int[2];      // Crown・Rank: [左, 右] の人の、王冠とスコアランクの絵の番号 (-1 = なし)。Best: 自己ベスト (表) の点数と、そのコース。BestUra: 裏の点数
+        public Kind Kind; public double OpenedAt; public string Title = "", Bar = "", Bg = "", Desc = ""; public string? Pop, Dir, Deco; public bool Sort, Dan; public bool[]? Branch; public string Genre = ""; public string? Wave, File; public double Demo; public bool Fav, Recent; public int[]? Levels; public List<LanSong>? Lan; public MyFolders.Entry? My; public int MySide; public string? Hash, Shop, Season; public int Price; public readonly int[] Crown = { -1, -1 }, Rank = { -1, -1 }, BestCourse = { -1, -1 }, Best = new int[2], BestUra = new int[2];      // Crown・Rank: [左, 右] の人の、王冠とスコアランクの絵の番号 (-1 = なし)。Best: 自己ベスト (表) の点数と、そのコース。BestUra: 裏の点数
     }
 
     // 文字の縁の色: 参考の画面のキャプチャから測ったもの (0 = 特集は、指定の色)
@@ -195,7 +195,7 @@ public sealed partial class SongSelectScene : IScene
     private double _phaseAt;
     private Ring _cur;
     private Ring? _next;
-    private readonly Item[] _folderItems;      // フォルダのリスト (曲のリストの、あとにも、つながる)
+    private Item[] _folderItems;      // フォルダのリスト (曲のリストの、あとにも、つながる)
     private int _openIdx;                      // いま開いているフォルダ
     private LoopBgm? _bgm; private bool _bgmStarted;
     private readonly CoinPrompt _coin;          // 画面の下の「{n}コイン」(1 枚以上入っているときだけ)
@@ -228,7 +228,7 @@ public sealed partial class SongSelectScene : IScene
     {
         _home = home; _lan = home != null ? LanMatch.Current : null; _devKeys = ParseKeys(_lan != null ? "MT_LANKEYS" : "MT_SSKEYS");
         if (!_dev2P && Environment.GetEnvironmentVariable("MT_2P") is { } p2) { _dev2P = true; if (p2.EndsWith("right")) PlayerSession.Sides[0] = null; if (p2 is "cards" or "one") PlayerSession.Sides[0] = new SideInfo(true, "カード1", 4, 0, 98); if (p2 != "one") PlayerSession.Sides[1] ??= p2.StartsWith("card") ? new SideInfo(true, "カード", 4, 0, 99) : new SideInfo(false, PlayerNames.Guest2P, 0, 1); }      // 開発用: 右側にも、人がいることにする (card = カードの人、cards = 2 人ともカード、one = 左の 1 人だけがカード)
-        Rewards.Reload(); _folderItems = BuildFolders(_lan);
+        PlayerSession.SeatForAi(); Rewards.Reload(); _folderItems = BuildFolders(_lan);
         _cur = new Ring(_folderItems, 0, true);
         _bgm = LoopBgm.Prepare("SongSelect");     // SongSelect_in → SongSelect_loop
         _coin = new CoinPrompt(ctx, creditOnly: true);
@@ -315,9 +315,10 @@ public sealed partial class SongSelectScene : IScene
             foreach (var (t, b) in g) items.Add(new Item { Kind = Kind.System, Title = t, Bar = b, Bg = b, Pop = b, Desc = t + "の曲をあつめたよ!" });
         }
         if (!Array.Exists(PlayerSession.Sides, p => p is { Card: true })) return items.ToArray();       // ゲストだけなら、ジャンルのフォルダだけ (1 人でもカードの人がいれば、全部出す。仮)
-        // ユーザーに聞いた順: ... → むずかしさから選ぶ → お気に入り → 最近あそんだ曲 → 段位道場の課題曲 → どんメダルショップ
+        // ユーザーに聞いた順: ... → むずかしさから選ぶ → お気に入り → (マイフォルダ。仮) → 最近あそんだ曲 → 段位道場の課題曲 → どんメダルショップ
         items.Add(new Item { Kind = Kind.System, Title = "むずかしさからえらぶ", Bar = "diff_sort", Bg = "diff_sort", Pop = "diff_sort", Desc = "特定のむずかしさや★の数の\n曲だけをえらべるよ", Sort = true });
         items.Add(new Item { Kind = Kind.System, Title = "お気に入り", Bar = "favorite", Bg = "favorite", Pop = "favorite", Desc = "お気に入りの曲があそべるよ!", Fav = true });
+        for (int s = 0; s < 2; s++) if (PlayerSession.Sides[s] is { Card: true, CardNo: > 0 } who) foreach (var m in new MyFolders(who.CardNo).List) items.Add(new Item { Kind = Kind.System, Title = m.Name, Bar = "9", Bg = "9", Desc = m.Query, My = m, MySide = s });       // マイフォルダ (色は仮)
         items.Add(new Item { Kind = Kind.System, Title = "最近あそんだ曲", Bar = "9", Bg = "9", Pop = "9", Desc = "最近あそんだ曲があそべるよ!", Recent = true });
         if (SongLibrary.HasDan()) items.Add(new Item { Kind = Kind.System, Title = "段位道場の課題曲", Bar = "dan", Bg = "dan", Pop = "dan", Desc = "段位道場の課題曲があそべるよ!", Dan = true });
         foreach (var (key, name) in DonMedal.Shops())
@@ -358,7 +359,7 @@ public sealed partial class SongSelectScene : IScene
         foreach (var f in _folderItems) if (f.Dir != null && file.StartsWith(Path.GetFullPath(f.Dir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return f.Bar;
         return def;
     }
-    private bool CanOpen(Item it) => it.Lan != null || (it.Shop != null ? Goods(it.Shop).Count > 0 : it.Fav ? FavFiles().Count > 0 : it.Recent ? RecentFiles().Count > 0 : it.Dan ? DanFiles().Count > 0 : it.Kind == Kind.Folder && it.Dir != null && (!it.Special || SongLibrary.FolderSongs(it.Dir).Exists(s => !Rewards.Hides(s))));       // 特集は、曲が 1 つもなければ、開かない
+    private bool CanOpen(Item it) => it.Lan != null || (it.Shop != null ? Goods(it.Shop).Count > 0 : it.Fav ? FavFiles().Count > 0 : it.Recent ? RecentFiles().Count > 0 : it.Dan ? DanFiles().Count > 0 : it.My != null ? MySongs(it).Count > 0 : it.Kind == Kind.Folder && it.Dir != null && (!it.Special || SongLibrary.FolderSongs(it.Dir).Exists(s => !Rewards.Hides(s))));       // 特集は、曲が 1 つもなければ、開かない
     // F10 = 1P、Shift+F10 = 2P: 選んでいる曲を、お気に入りに登録・解除 (登録 = ドン、解除 = カッ)。カードの人が 1 人なら、どちらでも、その人
     private void ToggleFavorite(bool shift)
     {
@@ -404,12 +405,12 @@ public sealed partial class SongSelectScene : IScene
     private Ring BuildSongs(int fi)
     {
         var folder = _folderItems[fi]; double t0 = Env.Now;
-        var songs = folder.Lan != null ? folder.Lan.ConvertAll(LanInfo) : folder.Shop != null ? Goods(folder.Shop) : folder.Sort ? _sortSongs : folder.Fav ? FavFiles().ConvertAll(SongLibrary.LoadSong) : folder.Recent ? RecentFiles().ConvertAll(SongLibrary.LoadSong) : folder.Dan ? DanFiles().ConvertAll(SongLibrary.LoadSong) : SongLibrary.FolderSongs(folder.Dir!);
+        var songs = folder.Lan != null ? folder.Lan.ConvertAll(LanInfo) : folder.Shop != null ? Goods(folder.Shop) : folder.Sort ? _sortSongs : folder.Fav ? FavFiles().ConvertAll(SongLibrary.LoadSong) : folder.Recent ? RecentFiles().ConvertAll(SongLibrary.LoadSong) : folder.Dan ? DanFiles().ConvertAll(SongLibrary.LoadSong) : folder.My != null ? MySongs(folder) : SongLibrary.FolderSongs(folder.Dir!);
         if (folder.Lan == null && folder.Shop == null) songs = songs.FindAll(s => !Rewards.Hides(s));       // 店の曲は、手に入れるまで、店にだけ出る (仮)
         if (VoiceLog) foreach (var x in songs) if (x.Wave == null) Console.WriteLine($"[demo] 音源なし: {x.Title}");
         var l = new List<Item>();
         Item Back() => new() { Kind = Kind.Back, Title = "とじる", Bar = "Back", Bg = folder.Bg };
-        void Take(int n, ref int i) { for (int k = 0; k < n && i < songs.Count; k++, i++) l.Add(new Item { Kind = Kind.Song, Title = songs[i].Title, Desc = songs[i].Sub, Levels = songs[i].Levels, Branch = songs[i].Branch, Wave = songs[i].Wave, Demo = songs[i].Demo, File = songs[i].File.Length > 0 ? songs[i].File : null, Price = songs[i].Price, Season = folder.Shop, Hash = folder.Lan?[i].H, Bar = folder.Sort ? GenreBar(songs[i].File, folder.Bar) : folder.Bar, Bg = folder.Bg }); }
+        void Take(int n, ref int i) { for (int k = 0; k < n && i < songs.Count; k++, i++) l.Add(new Item { Kind = Kind.Song, Title = songs[i].Title, Desc = songs[i].Sub, Levels = songs[i].Levels, Branch = songs[i].Branch, Wave = songs[i].Wave, Demo = songs[i].Demo, File = songs[i].File.Length > 0 ? songs[i].File : null, Price = songs[i].Price, Season = folder.Shop, Hash = folder.Lan?[i].H, Bar = folder.Sort || folder.My != null ? GenreBar(songs[i].File, folder.Bar) : folder.Bar, Bg = folder.Bg }); }
         int idx = 0;
         while (idx < songs.Count)
         {
@@ -480,7 +481,8 @@ public sealed partial class SongSelectScene : IScene
         if (_search == null)
         {
             if (_phase != Phase.Idle || _back != null || _joinAt >= 0 || _timerAt < 0 || TimerValue(now) <= 0 || ctx.Input.Taken || !ctx.Input.Pressed(Microsoft.Xna.Framework.Input.Keys.F3)) return false;
-            _search = new SongSearch(_folderItems.Select((x, i) => (i, x.Title, x.Dir)).Where(x => x.Dir != null).Select(x => (x.i, x.Title, x.Dir!)));
+            var mine = _cur.Items[_cur.Sel] is { My: not null } my ? my : null;       // マイフォルダの上で開いたら、その条件を直せる
+            _search = new SongSearch(SearchFolders(), _records, mine == null ? null : new(mine.My!, mine.MySide)) { CanKeep = Array.Exists(PlayerSession.Sides, p => p is { Card: true, CardNo: > 0 }) };
             _searchLast = now; Sfx.Play(_dong); return true;
         }
         if (_timerStop < 0) _timerAt += now - _searchLast;
@@ -490,6 +492,11 @@ public sealed partial class SongSelectScene : IScene
         if (ctx.Input.Taken) return true;
         var r = _search.Update(ctx.Input);
         if (r == SongSearch.Result.Close) { _search = null; Sfx.Play(_ka); }
+        if (r is SongSearch.Result.Keep or SongSearch.Result.Delete)
+        {
+            var s = _search!; _search = null; _skipAt = _edgeAt[0] = _edgeAt[1] = -10; Sfx.Play(_dong);
+            KeepSearch(s, r == SongSearch.Result.Delete, s.Second, now); return true;
+        }
         if (r != SongSearch.Result.Open) return true;
         var hit = _search.Picked!; _search = null; _skipAt = _edgeAt[0] = _edgeAt[1] = -10;
         if (!_cur.IsFolders) _resume[_openIdx] = _cur.Sel;
@@ -559,7 +566,7 @@ public sealed partial class SongSelectScene : IScene
         double now = Env.Now;
         ReadEdges(now);
         if (_lan != null) { if (UpdateLan(ctx, now)) return; }
-        else if (UpdateLanView(ctx, now) || UpdateShop(ctx, now) || UpdateDress(ctx, now) || UpdateSearch(ctx, now) || UpdateBack(ctx, now) || UpdateJoin(ctx, now)) return;
+        else if (UpdateReplays(ctx, now) || UpdateLanView(ctx, now) || UpdateShop(ctx, now) || UpdateDress(ctx, now) || UpdateSearch(ctx, now) || UpdateBack(ctx, now) || UpdateJoin(ctx, now)) return;
         if (_phase == Phase.Exiting && now - _phaseAt >= TotalSec)
         {
             var old = _cur;
@@ -821,7 +828,7 @@ public sealed partial class SongSelectScene : IScene
         _rollItem = null; _ai?.Reload(); if (_lan != null && LanMatch.Current == _lan) _lan.NextRound();
         _clearAt = -1; _clearSec = InFadeSec; _diff?.Dispose(); _diff = null; _hud.Reset(); SetMarks(Array.Empty<Item>());
         if (!_cur.IsFolders) _resume[_openIdx] = _cur.Sel;         // 次に開いたとき、いま遊んだ曲から
-        SongLibrary.Refresh(); _goods.Clear(); _recentFiles = _danFiles = null; _resume.Remove(Array.FindIndex(_folderItems, x => x.Recent));       // 並びが変わるので、いちばん新しい曲から
+        SongLibrary.Refresh(); _goods.Clear(); _recentFiles = _danFiles = null; _resume.Remove(Array.FindIndex(_folderItems, x => x.Recent)); _mySongs.Clear(); for (int i = 0; i < _folderItems.Length; i++) if (_folderItems[i].My != null) _resume.Remove(i);       // 並びが変わるので、いちばん新しい曲から
         _cur.Dispose(); _cur = new Ring(_folderItems, _openIdx, true);        // 2 曲目からは、開いていたジャンルのフォルダにもどる
         SetBg(_cur.Items[_cur.Sel].Bg, Env.Now);
         _voiced = null; _voiceFrom = Env.Now + 20 / 60.0;                      // フォルダの声は、幕が開きはじめてから
@@ -1110,7 +1117,7 @@ public sealed partial class SongSelectScene : IScene
             _reader.Draw(ctx, ic: false, plate: false);
             DrawCount(ctx);
         }
-        _back?.Draw(ctx); _search?.Draw(ctx); _dress?.Draw(); _shop?.Draw(); _lanView?.Draw(ctx); DrawLan(ctx);
+        _back?.Draw(ctx); _search?.Draw(ctx); _replays?.Draw(ctx); _dress?.Draw(); _shop?.Draw(); _lanView?.Draw(ctx); DrawLan(ctx);
         float inFade = 1f - (float)Math.Clamp((Env.Now - _clearAt) / _clearSec, 0, 1);
         if (_backAt >= 0) inFade = Math.Max(inFade, (float)Math.Clamp((Env.Now - _backAt) / JoinFadeSec, 0, 1));
         if (_lanEndAt >= 0) inFade = Math.Max(inFade, (float)Math.Clamp((Env.Now - _lanEndAt) / JoinFadeSec, 0, 1));

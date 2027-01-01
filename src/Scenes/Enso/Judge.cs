@@ -18,6 +18,8 @@ public sealed class Judge
     public readonly int[] Count = new int[3];
     /// <summary>いまのコンボ数 (良・可で増え、不可・見逃しで 0 にもどる) と、いちばん多かった数。</summary>
     public int Combo, MaxCombo;
+    /// <summary>音符 1 個の結果が決まった: 音符、結果 (0 良 / 1 可 / 2 不可 / 3 見逃し)、ずれ (秒)。</summary>
+    public Action<Note, int, double>? Judged;
     public double DiffSum; public int DiffCount;       // 叩いたずれの合計 (＋ = 遅い)
 
     /// <param name="course">0 かんたん / 1 ふつう / 2 むずかしい / 3 おに / 4 裏。</param>
@@ -81,7 +83,7 @@ public sealed class Judge
         if (pick < 0) return null;
         var n = _hits[pick]; double d = t - n.Time, a = Math.Abs(d);
         var r = a <= Good ? Result.Good : a <= Ok ? Result.Ok : Result.Bad;
-        _state[pick] = (int)r; Count[(int)r]++; Combo = r == Result.Bad ? 0 : Combo + 1; MaxCombo = Math.Max(MaxCombo, Combo); DiffSum += d; DiffCount++;
+        _state[pick] = (int)r; Count[(int)r]++; Combo = r == Result.Bad ? 0 : Combo + 1; MaxCombo = Math.Max(MaxCombo, Combo); DiffSum += d; DiffCount++; Judged?.Invoke(n, (int)r, d);
         if (n.Type >= 3) { _bigAt = t; _bigDon = don; _bigLeft = left; }
         return (n, r);
     }
@@ -90,7 +92,7 @@ public sealed class Judge
     public int Miss(double t)
     {
         int miss = 0;
-        for (int i = _first; i < _hits.Count && t - _hits[i].Time > Bad; i++) if (_state[i] < 0) { _state[i] = 3; Count[2]++; Combo = 0; miss++; }
+        for (int i = _first; i < _hits.Count && t - _hits[i].Time > Bad; i++) if (_state[i] < 0) { _state[i] = 3; Count[2]++; Combo = 0; miss++; Judged?.Invoke(_hits[i], 3, 0); }
         while (_first < _hits.Count && _state[_first] >= 0) _first++;
         return miss;
     }

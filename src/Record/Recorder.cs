@@ -42,9 +42,9 @@ public sealed class Recorder : IDisposable
     private static readonly string? DevCut = Environment.GetEnvironmentVariable("MT_RECCUT");       // 開発用: audio / video が、録画の 5〜15 秒の間、来ないことにする
     private static readonly double[] Mbps = { 8, 16, 30 };      // 1080p・60fps のとき (軽い・ふつう・きれい)
 
-    public Recorder(GraphicsDevice gd, SpriteBatch sb, Settings s)
+    public Recorder(GraphicsDevice gd, SpriteBatch sb, Settings s, int? autoStop = null)
     {
-        _gd = gd; _sb = sb; _h = s.RecordHeight == 720 ? 720 : 1080; _w = _h * 16 / 9; _fps = s.RecordFps == 30 ? 30 : 60; _autoStop = s.RecordAutoStop;
+        _gd = gd; _sb = sb; _h = s.RecordHeight == 720 ? 720 : 1080; _w = _h * 16 / 9; _fps = s.RecordFps == 30 ? 30 : 60; _autoStop = autoStop ?? s.RecordAutoStop;
         Directory.CreateDirectory(Folder); _path = Path.Combine(Folder, $"{DateTime.Now:yyyyMMdd_HHmmss}.mp4");
         const BindingFlags f = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         var dev = (D3D.Device)(typeof(GraphicsDevice).GetField("_d3dDevice", f)?.GetValue(gd) ?? throw new NotSupportedException("画面を受けとれません"));

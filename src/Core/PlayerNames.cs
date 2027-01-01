@@ -9,6 +9,7 @@ namespace MonoTaiko;
 /// <summary>
 /// ゲストと、AIバトル演奏の相手の名前。Content/{スキン}/nameconfig.json で決める:
 ///   { "1Pname": "左の人", "2Pname": "右の人", "AiName": "相手" }
+/// "EndText" は、おしまい画面のあとの、黒い画面の文字 (\n で改行)。空なら、文字を出さずに、そのままタイトルへ。
 /// スキンにないもの (空のものも) は default の nameconfig.json、そこにもなければ、下の名前。
 /// </summary>
 public static class PlayerNames
@@ -18,12 +19,13 @@ public static class PlayerNames
     public static string Guest1P { get; private set; } = "1Pゲスト";
     public static string Guest2P { get; private set; } = "2Pゲスト";
     public static string Ai { get; private set; } = "Ai";
+    public static string[] EndText { get; private set; } = Array.Empty<string>();
     public static string Guest(int side) => side == 0 ? Guest1P : Guest2P;
 
     /// <summary>スキンを決めたあとに呼ぶ。</summary>
     public static void Load()
     {
-        (Guest1P, Guest2P, Ai) = ("1Pゲスト", "2Pゲスト", "Ai");
+        (Guest1P, Guest2P, Ai) = ("1Pゲスト", "2Pゲスト", "Ai"); EndText = Array.Empty<string>();
         string path = Path.Combine(Env.Default, File);
         Read(path); if (Skin.Has(path)) Read(Skin.PathOf(path));
     }
@@ -36,6 +38,7 @@ public static class PlayerNames
             using var j = JsonDocument.Parse(System.IO.File.ReadAllText(path), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
             foreach (var p in j.RootElement.EnumerateObject())
             {
+                if (p.Value.ValueKind == JsonValueKind.String && p.Name.Equals("EndText", StringComparison.OrdinalIgnoreCase)) { EndText = string.IsNullOrWhiteSpace(p.Value.GetString()) ? Array.Empty<string>() : p.Value.GetString()!.Replace("\r", "").Split('\n'); continue; }
                 if (p.Value.ValueKind != JsonValueKind.String || p.Value.GetString()?.Replace("\r", "").Replace("\n", " ").Trim() is not { Length: > 0 } v) continue;
                 if (v.Length > MaxLength) v = v[..MaxLength];
                 switch (p.Name.ToLowerInvariant()) { case "1pname": Guest1P = v; break; case "2pname": Guest2P = v; break; case "ainame": Ai = v; break; }

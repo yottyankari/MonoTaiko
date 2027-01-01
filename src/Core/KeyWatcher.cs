@@ -39,7 +39,7 @@ public sealed class KeyWatcher : IDisposable
                 {
                     GetWindowThreadProcessId(GetForegroundWindow(), out uint pid);
                     foreach (var p in pads)
-                    foreach (var key in PadKeys.Of(p))       // キー設定を変えたら、すぐ効く
+                    foreach (var key in PadKeys.Played(p))       // キー設定を変えたら、すぐ効く
                     {
                         int i = (int)key; bool dev = EnsoDev.KeyDown(key), d = dev || GetAsyncKeyState(i) < 0;
                         if (d && !down[i] && (pid == me || dev) && !Paused && !Blocked) { double at = Env.Now; onPress(p); _queue.Enqueue((p, at)); }

@@ -82,7 +82,7 @@ public sealed class FlyingNotes
         if (a.Rainbow is { } rainbow) if (!_ai) foreach (var n in _list) if (n.Rainbow) DrawRainbow(sb, rainbow, (now - n.At) * 60);
         foreach (var n in _list)
         {
-            double f = (now - n.At) * 60;
+            double f = (now - n.At) * 60; if (f < -0.5) continue;        // まだ飛びはじめていない
             if (_ai && f >= Length - 1) continue;        // 画面の外
             if (f + 1e-6 >= Frames - 1) { DrawArrive(sb, a, n.Don, n.Big, (int)(f + 1e-6) - (int)Frames + 1); continue; }
             if (a.Flying[(n.Big ? 2 : 0) + (n.Don ? 0 : 1)] is not { } tex) continue;
